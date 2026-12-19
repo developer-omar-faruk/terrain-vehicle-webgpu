@@ -256,10 +256,11 @@ import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import Stats from 'stats-gl'
 import {
-  Fn, uniform, float, vec3, positionWorld,
+  Fn, uniform, float, vec3, positionWorld, normalWorld, cameraPosition,
   smoothstep, mix, mx_noise_float, time,
 } from 'three/tsl'
 
@@ -437,6 +438,8 @@ camera.position.set(-8, 5, 0)
 const renderer = new THREE.WebGPURenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
 renderer.setSize(innerWidth, innerHeight)
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.22
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 document.body.appendChild(renderer.domElement)
@@ -460,22 +463,115 @@ function getTerrainHeight(x, z) {
   return h
 }
 
-const biomeSettings = {
-  waterLevel: -5.0, sandEnd: 2.0, dirtEnd: 6.0, transitionWidth: 1.8,
-  sandColor1: '#e8e8f0', sandColor2: '#dcdce8',
-  dirtColor1: '#d0d4de', dirtColor2: '#bcc2d0',
-  grassColor1: '#f0f0f8', grassColor2: '#e0e4ee',
-  waterColor: '#6aaccf', waterColorDeep: '#3a7a9a',
-}
 
-const ambientLight = new THREE.AmbientLight(0xe8f0ff, 0.8)
+/* ─── Map themes: same endless terrain, different decoration ────────────
+   Switch with ?theme=snowfield|green|desert (default green).
+   A theme swaps biome colors, water, sky/fog, sun/ambient light, exposure
+   and scatter (rock/bush/ruin) tints, so objects sit naturally in each map.
+   Palettes are muted/earthy (landscape-photo tones, not cartoon-bright);
+   soil/ripple/strata/bump/gloss amounts tune the realism detail.        */
+const MAP_THEMES = {
+  snowfield: {
+    label: 'Snowfield',
+    sky: '#aecbe2', fogNear: 48, fogFar: 200, sun: '#fff2e2', sunIntensity: 2.9,
+    hemiSky: '#cfe0ee', hemiGround: '#7d8894', hemiIntensity: 0.55,
+    ambient: '#dfeaf5', ambientIntensity: 0.26, fill: '#9db8d2', fillIntensity: 0.12,
+    exposure: 1.18,
+    scatter: {
+      rock: ['#5d646c', '#6e767e', '#4b525a'],
+      bush: ['#2e4238', '#24382f', '#3a5044'],
+      ruin: ['#9aa4ae', '#8b95a1', '#7c8794'],
+    },
+    decor: {
+      trunk: '#4a3a30', pine: ['#2e4a3a', '#243d30', '#38543f'],
+      leaf: ['#3a5a44', '#2e4c38', '#46664e'], cap: '#eef4f8',
+      cactus: ['#4a7a52', '#3d6b45', '#57855a'], tuft: '#9a8a68', dead: '#7a6a58',
+    },
+    cloud: '#ffffff', dust: [0.94, 0.96, 1.0], dust2: [0.82, 0.88, 0.96], wind: [0.92, 0.95, 1.0],
+    biome: {
+      waterLevel: -5.0, sandEnd: -2.5, dirtEnd: 3.0, transitionWidth: 2.6,
+      sandColor1: '#b3a58c', sandColor2: '#8d7c62',
+      dirtColor1: '#7d6a52', dirtColor2: '#55432f',
+      grassColor1: '#f2f6fa', grassColor2: '#a9c8e2',
+      waterColor: '#3d7ea6', waterColorDeep: '#1d4e6b',
+      rockColor1: '#6a7076', rockColor2: '#3f454d', capColor: '#f4f8fb',
+      soilAmount: 0.7, rippleAmount: 0.25, strataAmount: 0.5, bumpAmount: 0.38, glossAmount: 1.0,
+    },
+  },
+  green: {
+    label: 'Green Field',
+    sky: '#b7d3e4', fogNear: 58, fogFar: 235, sun: '#ffedd0', sunIntensity: 3.0,
+    hemiSky: '#cfe4f2', hemiGround: '#5f6b4a', hemiIntensity: 0.5,
+    ambient: '#e6f0e2', ambientIntensity: 0.24, fill: '#a8c4a0', fillIntensity: 0.10,
+    exposure: 1.2,
+    scatter: {
+      rock: ['#7a7264', '#8a8172', '#655d50'],
+      bush: ['#2f5a34', '#24492a', '#3c6b3e'],
+      ruin: ['#a39a8a', '#948b7a', '#857c6c'],
+    },
+    decor: {
+      trunk: '#5d4630', pine: ['#2f5a3c', '#264c32', '#3a6b46'],
+      leaf: ['#4a7a3a', '#3a6630', '#5a8a42'], cap: '#eef4f8',
+      cactus: ['#4a7a52', '#3d6b45', '#57855a'], tuft: '#6a9a44', dead: '#8a7a52',
+    },
+    cloud: '#ffffff', dust: [0.84, 0.80, 0.68], dust2: [0.70, 0.68, 0.55], wind: [0.90, 0.92, 0.80],
+    biome: {
+      waterLevel: -5.0, sandEnd: -2.8, dirtEnd: 2.5, transitionWidth: 2.6,
+      sandColor1: '#c2ab7f', sandColor2: '#9a825c',
+      dirtColor1: '#6e5136', dirtColor2: '#463322',
+      grassColor1: '#86a854', grassColor2: '#3f6b38',
+      waterColor: '#3a7ca5', waterColorDeep: '#1e4f6e',
+      rockColor1: '#77705f', rockColor2: '#4c463c', capColor: '#8fa468',
+      soilAmount: 0.6, rippleAmount: 0.0, strataAmount: 0.45, bumpAmount: 0.45, glossAmount: 0.35,
+    },
+  },
+  desert: {
+    label: 'Desert',
+    sky: '#e3cda4', fogNear: 42, fogFar: 190, sun: '#ffe0ae', sunIntensity: 3.1,
+    hemiSky: '#eed9b4', hemiGround: '#8a6b45', hemiIntensity: 0.48,
+    ambient: '#f2e2c4', ambientIntensity: 0.22, fill: '#d8b98a', fillIntensity: 0.12,
+    exposure: 1.24,
+    scatter: {
+      rock: ['#a97a52', '#bb8a5e', '#8f6544'],
+      bush: ['#6b6b3f', '#5a5c34', '#7a7a4a'],
+      ruin: ['#c2a173', '#b08f5f', '#9c7d52'],
+    },
+    decor: {
+      trunk: '#6b4f36', pine: ['#4a6b42', '#3d5c38', '#55754c'],
+      leaf: ['#5a7a42', '#4c6b38', '#68854c'], cap: '#eef4f8',
+      cactus: ['#55855a', '#47754e', '#639364'], tuft: '#c2a35e', dead: '#8a6f4d',
+    },
+    cloud: '#fff3e0', dust: [0.90, 0.74, 0.50], dust2: [0.78, 0.62, 0.40], wind: [0.94, 0.82, 0.60],
+    biome: {
+      waterLevel: -5.5, sandEnd: 1.0, dirtEnd: 5.0, transitionWidth: 3.0,
+      sandColor1: '#d8ae6c', sandColor2: '#ac8049',
+      dirtColor1: '#9c7143', dirtColor2: '#6b4a29',
+      grassColor1: '#e3ba74', grassColor2: '#c2944e',
+      waterColor: '#2e8f8a', waterColorDeep: '#175e63',
+      rockColor1: '#8f6242', rockColor2: '#5d3d28', capColor: '#e6c891',
+      soilAmount: 0.7, rippleAmount: 1.0, strataAmount: 0.7, bumpAmount: 0.52, glossAmount: 0.15,
+    },
+  },
+}
+const activeThemeName = MAP_THEMES[new URLSearchParams(location.search).get('theme')] ?
+  new URLSearchParams(location.search).get('theme') : 'green'
+const activeTheme = MAP_THEMES[activeThemeName]
+scene.background.set(activeTheme.sky)
+scene.fog.color.set(activeTheme.sky)
+scene.fog.near = activeTheme.fogNear
+scene.fog.far = activeTheme.fogFar
+renderer.toneMappingExposure = activeTheme.exposure
+
+const biomeSettings = { ...activeTheme.biome }
+
+const ambientLight = new THREE.AmbientLight(activeTheme.ambient, activeTheme.ambientIntensity)
 scene.add(ambientLight)
-const redAmbient = new THREE.AmbientLight(0x8ab4d8, 0.5)
+const redAmbient = new THREE.AmbientLight(activeTheme.fill, activeTheme.fillIntensity)
 scene.add(redAmbient)
-const shadowRedFill = new THREE.HemisphereLight(0xd0e8ff, 0x8090a8, 0.6)
+const shadowRedFill = new THREE.HemisphereLight(activeTheme.hemiSky, activeTheme.hemiGround, activeTheme.hemiIntensity)
 scene.add(shadowRedFill)
 
-const dirLight = new THREE.DirectionalLight(0xfff8f0, 3.0)
+const dirLight = new THREE.DirectionalLight(activeTheme.sun, activeTheme.sunIntensity)
 dirLight.position.set(10, 20, 10)
 dirLight.castShadow = true
 dirLight.shadow.mapSize.set(2048, 2048)
@@ -486,7 +582,8 @@ dirLight.shadow.camera.right = 60
 dirLight.shadow.camera.top = 60
 dirLight.shadow.camera.bottom = -60
 dirLight.shadow.bias = -0.001
-dirLight.shadow.normalBias = 0.02
+dirLight.shadow.normalBias = 0.03
+dirLight.shadow.radius = 4
 scene.add(dirLight)
 scene.add(dirLight.target)
 
@@ -504,23 +601,119 @@ const grassColor1 = uniform(new THREE.Color(biomeSettings.grassColor1))
 const grassColor2 = uniform(new THREE.Color(biomeSettings.grassColor2))
 const waterColor = uniform(new THREE.Color(biomeSettings.waterColor))
 const waterColorDeep = uniform(new THREE.Color(biomeSettings.waterColorDeep))
+const rockColor1 = uniform(new THREE.Color(biomeSettings.rockColor1))
+const rockColor2 = uniform(new THREE.Color(biomeSettings.rockColor2))
+const capColor = uniform(new THREE.Color(biomeSettings.capColor))
+const soilAmount = uniform(biomeSettings.soilAmount ?? 0.5)
+const rippleAmount = uniform(biomeSettings.rippleAmount ?? 0)
+const strataAmount = uniform(biomeSettings.strataAmount ?? 0.5)
+const bumpAmount = uniform(biomeSettings.bumpAmount ?? 0.5)
+const glossAmount = uniform(biomeSettings.glossAmount ?? 0.3)
 
 const groundMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, metalness: 0 })
 groundMat.colorNode = Fn(() => {
   const wx = positionWorld.x; const wz = positionWorld.z; const h = positionWorld.y
+  // Multi-scale variation: macro patches + medium mottling + fine detail,
+  // so the ground reads as real soil/sand/snow/grass at every distance.
+  const macroN = mx_noise_float(vec3(wx.mul(0.018).add(11.7), float(0), wz.mul(0.018).sub(5.3))).mul(0.5).add(0.5)
   const n = mx_noise_float(vec3(wx.mul(0.15), float(0), wz.mul(0.15))).mul(0.5).add(0.5)
-  const tn = mx_noise_float(vec3(wx.mul(0.06), float(0), wz.mul(0.06))).mul(transitionWidth)
+  const mottleN = mx_noise_float(vec3(wx.mul(0.55).sub(8.4), float(0), wz.mul(0.55).add(3.9))).mul(0.5).add(0.5)
+  const detailN = macroN.mul(0.4).add(n.mul(0.3)).add(mottleN.mul(0.3))
+  const tn = mx_noise_float(vec3(wx.mul(0.05), float(0), wz.mul(0.05))).mul(transitionWidth).mul(0.7)
   const adjustedH = h.add(tn)
   const halfTW = transitionWidth.mul(0.5)
   const sandT = smoothstep(sandEnd.sub(halfTW), sandEnd.add(halfTW), adjustedH)
   const grassT = smoothstep(dirtEnd.sub(halfTW), dirtEnd.add(halfTW), adjustedH)
-  const sand = mix(sandColor1, sandColor2, n)
-  const dirt = mix(dirtColor1, dirtColor2, n)
-  const grass = mix(grassColor1, grassColor2, n)
-  const surfaceColor = mix(mix(sand, dirt, sandT), grass, grassT)
+
+  // Exposed soil / hamada patches: macro shape broken up by medium noise,
+  // thresholded high so they form natural patches, not one big band.
+  const patchN = mx_noise_float(vec3(wx.mul(0.045).add(7.3), float(0), wz.mul(0.045).sub(2.1))).mul(0.5).add(0.5)
+  const patchBreak = mx_noise_float(vec3(wx.mul(0.22).sub(1.9), float(0), wz.mul(0.22).add(6.6))).mul(0.5).add(0.5)
+  const soilPatch = smoothstep(float(0.47), float(0.72), patchN.mul(0.7).add(patchBreak.mul(0.3)))
+  // Secondary patches (ice in snow / dry grass / pale sand) inside the main surface
+  const iceN = mx_noise_float(vec3(wx.mul(0.09).sub(4.7), float(0), wz.mul(0.09).add(9.2))).mul(0.5).add(0.5)
+  const icePatch = smoothstep(float(0.42), float(0.8), iceN.mul(0.65).add(macroN.mul(0.35)))
+
+  const shore = mix(sandColor1, sandColor2, detailN)                 // wet sandy gravel shore
+  const soil = mix(dirtColor1, dirtColor2, detailN)                  // exposed grainy earth
+  const main = mix(grassColor1, grassColor2, icePatch.mul(0.8).add(detailN.mul(0.2)))
+  const midGround = mix(main, soil, soilPatch.mul(soilAmount))
+  const highGround = mix(main, soil, soilPatch.mul(soilAmount).mul(0.45))
+  let surfaceColor = mix(mix(shore, midGround, sandT), highGround, grassT)
+
+  // Steep slopes: exposed rock with sedimentary strata banding;
+  // gentler slope bases get a scree/talus tint of broken rock and soil.
+  const slope = float(1).sub(normalWorld.y.abs())
+  const rockT = smoothstep(float(0.15), float(0.42), slope)
+    .mul(smoothstep(waterLevel.add(float(0.2)), waterLevel.add(float(2.5)), h))
+  const strata = h.mul(1.15).add(patchBreak.mul(2.6)).sin().mul(0.5).add(0.5)
+  const rock = mix(rockColor1, rockColor2, detailN.mul(0.55).add(strata.mul(strataAmount).mul(0.45)))
+  const screeT = smoothstep(float(0.07), float(0.17), slope)
+    .mul(float(1).sub(rockT))
+    .mul(smoothstep(waterLevel.add(float(0.2)), waterLevel.add(float(2.0)), h))
+  surfaceColor = mix(surfaceColor, mix(rock, soil, float(0.45)), screeT.mul(0.55))
+  surfaceColor = mix(surfaceColor, rock, rockT.mul(0.94))
+  const capT = smoothstep(float(9), float(13.5), adjustedH).mul(float(1).sub(rockT))
+  surfaceColor = mix(surfaceColor, capColor, capT.mul(0.8))
+
+  // Cheap valley/ridge shading: dips sit slightly darker, high flats catch light
+  const valleyShade = smoothstep(float(-7), float(9), h).mul(0.14).add(0.9)
+  surfaceColor = surfaceColor.mul(valleyShade)
+
+  // Wind ripple bands (desert dunes / snow sastrugi), broken up by noise
+  const ripple = wx.mul(0.85).add(wz.mul(0.38)).mul(1.9).add(patchBreak.mul(5.0)).sin()
+  surfaceColor = surfaceColor.mul(ripple.mul(0.045).mul(rippleAmount).add(1))
+
+  // Fine grain, kept subtle so it textures without sparkling
+  const grain = mx_noise_float(vec3(wx.mul(2.4), float(0), wz.mul(2.4))).mul(0.5).add(0.5)
+  const grainFine = mx_noise_float(vec3(wx.mul(7.0).add(3.1), float(0), wz.mul(7.0))).mul(0.5).add(0.5)
+  const grainMul = grain.mul(0.14).add(grainFine.mul(0.06)).add(0.87)
+  surfaceColor = surfaceColor.mul(grainMul)
+
+  // Wet shore: ground near the waterline darkens like damp sand/soil
+  const wetT = float(1).sub(smoothstep(waterLevel.add(float(0.15)), waterLevel.add(float(1.7)), h))
+  surfaceColor = surfaceColor.mul(float(1).sub(wetT.mul(float(1).sub(rockT)).mul(0.24)))
+
+  // Icy / packed patches catch a little extra light (glossier than dry ground);
+  // glossAmount keeps this strong on snow, faint on grass, near-zero on dry sand
+  const glossT = icePatch.mul(glossAmount).mul(float(1).sub(rockT)).mul(sandT)
+  surfaceColor = mix(surfaceColor, surfaceColor.mul(1.14).add(vec3(0.025, 0.03, 0.035)), glossT.mul(0.4))
+
+  // Micro surface bump shading: noise gradient lit by the sun direction, so
+  // sand grain / soil clumps / snow crust / grass texture catch light up
+  // close. Fades with camera distance so far ground never shimmers.
+  const camDist = positionWorld.sub(cameraPosition).length()
+  const bumpFade = float(1).sub(smoothstep(float(22), float(85), camDist))
+  const bumpFadeFine = float(1).sub(smoothstep(float(7), float(34), camDist))
+  const b0 = mx_noise_float(vec3(wx.mul(1.9), float(0), wz.mul(1.9)))
+  const bx = mx_noise_float(vec3(wx.add(0.16).mul(1.9), float(0), wz.mul(1.9)))
+  const bz = mx_noise_float(vec3(wx.mul(1.9), float(0), wz.add(0.16).mul(1.9)))
+  const c0 = mx_noise_float(vec3(wx.mul(0.85).add(4.4), float(0), wz.mul(0.85).sub(2.8)))
+  const cx = mx_noise_float(vec3(wx.add(0.3).mul(0.85).add(4.4), float(0), wz.mul(0.85).sub(2.8)))
+  const cz = mx_noise_float(vec3(wx.mul(0.85).add(4.4), float(0), wz.add(0.3).mul(0.85).sub(2.8)))
+  // Sun azimuth 320° -> horizontal light dir approx (-0.64, 0.77)
+  const bumpLight = bx.sub(b0).mul(0.64).sub(bz.sub(b0).mul(0.77))
+  const clumpLight = cx.sub(c0).mul(0.64).sub(cz.sub(c0).mul(0.77))
+  const bumpMul = float(1)
+    .add(bumpLight.mul(bumpAmount).mul(bumpFadeFine).mul(0.55))
+    .add(clumpLight.mul(bumpAmount).mul(bumpFade).mul(0.4))
+  surfaceColor = surfaceColor.mul(bumpMul)
+
+  // Sandy lake bed under the water instead of a flat dark tint
   const underwaterDarken = smoothstep(waterLevel.add(float(0.5)), waterLevel.sub(float(1.5)), h)
-  const underwaterTint = vec3(0.08, 0.12, 0.1)
-  return mix(surfaceColor, underwaterTint, underwaterDarken)
+  const lakeBed = mix(sandColor2, waterColorDeep, float(0.45)).mul(0.72).mul(grainMul)
+  return mix(surfaceColor, lakeBed, underwaterDarken)
+})()
+
+// Roughness variation: icy patches and the wet shore are smoother (real
+// specular response), dry sand/soil/grass stay matte.
+groundMat.roughnessNode = Fn(() => {
+  const wx = positionWorld.x; const wz = positionWorld.z; const h = positionWorld.y
+  const macroN = mx_noise_float(vec3(wx.mul(0.018).add(11.7), float(0), wz.mul(0.018).sub(5.3))).mul(0.5).add(0.5)
+  const iceN = mx_noise_float(vec3(wx.mul(0.09).sub(4.7), float(0), wz.mul(0.09).add(9.2))).mul(0.5).add(0.5)
+  const icePatch = smoothstep(float(0.42), float(0.8), iceN.mul(0.65).add(macroN.mul(0.35)))
+  const wetT = float(1).sub(smoothstep(waterLevel.add(float(0.15)), waterLevel.add(float(1.7)), h))
+  return float(0.94).sub(icePatch.mul(glossAmount).mul(0.42)).sub(wetT.mul(0.34))
 })()
 
 const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SEGMENTS, GROUND_SEGMENTS)
@@ -588,7 +781,7 @@ function updateGroundSync(px, pz) {
 updateGroundSync(0, 0)
 
 const waterMat = new THREE.MeshStandardNodeMaterial({
-  transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide,
+  transparent: true, opacity: 0.62, roughness: 0.05, metalness: 0.3, side: THREE.DoubleSide,
 })
 waterMat.colorNode = Fn(() => {
   const wx = positionWorld.x; const wz = positionWorld.z
@@ -1090,12 +1283,12 @@ const dustSettings = {
   enabled: true, emitRate: 0.4, minSpeed: 1.2, particleSize: 7,
   sizeVariance: 9, lifetime: 1.0, lifetimeVariance: 1.4, opacity: 0.7,
   spread: 1.0, velocitySpread: 1.8, upwardForce: 2.5, drag: 0.96,
-  colorR: 0.92, colorG: 0.94, colorB: 0.98,
-  colorR2: 0.80, colorG2: 0.84, colorB2: 0.90,
+  colorR: activeTheme.dust[0], colorG: activeTheme.dust[1], colorB: activeTheme.dust[2],
+  colorR2: activeTheme.dust2[0], colorG2: activeTheme.dust2[1], colorB2: activeTheme.dust2[2],
 }
 
 const cameraSettings = { distance: 8, height: 4, lookHeight: 1, smoothing: 0.05 }
-const fogSettings = { color: '#c8d8e8', near: 60, far: 220 }
+const fogSettings = { color: activeTheme.sky, near: activeTheme.fogNear, far: activeTheme.fogFar }
 const shadowSettings = { enabled: true, resolution: 2048, bias: -0.001, normalBias: 0.02 }
 
 function setDebugVisible(v) {
@@ -1179,17 +1372,20 @@ fogF.addSlider('Far', fogSettings, 'far', 50, 500, 1, (v) => { scene.fog.far = v
 
 const biomeF = createFolder('Biomes')
 biomeF.addSlider('Water Level', biomeSettings, 'waterLevel', -5, 5, 0.1, (v) => { waterLevel.value = v; waterMesh.position.y = v })
-biomeF.addSlider('Sand→Dirt', biomeSettings, 'sandEnd', -3, 5, 0.1, (v) => { sandEnd.value = v })
-biomeF.addSlider('Dirt→Grass', biomeSettings, 'dirtEnd', -1, 8, 0.1, (v) => { dirtEnd.value = v })
+biomeF.addSlider('Shore→Snowfield', biomeSettings, 'sandEnd', -3, 5, 0.1, (v) => { sandEnd.value = v })
+biomeF.addSlider('Snowfield→High Snow', biomeSettings, 'dirtEnd', -1, 8, 0.1, (v) => { dirtEnd.value = v })
 biomeF.addSlider('Transition', biomeSettings, 'transitionWidth', 0.1, 5, 0.1, (v) => { transitionWidth.value = v })
-biomeF.addColor('Sand 1', biomeSettings, 'sandColor1', (v) => sandColor1.value.set(v))
-biomeF.addColor('Sand 2', biomeSettings, 'sandColor2', (v) => sandColor2.value.set(v))
-biomeF.addColor('Dirt 1', biomeSettings, 'dirtColor1', (v) => dirtColor1.value.set(v))
-biomeF.addColor('Dirt 2', biomeSettings, 'dirtColor2', (v) => dirtColor2.value.set(v))
-biomeF.addColor('Grass 1', biomeSettings, 'grassColor1', (v) => grassColor1.value.set(v))
-biomeF.addColor('Grass 2', biomeSettings, 'grassColor2', (v) => grassColor2.value.set(v))
+biomeF.addColor('Shore Sand 1', biomeSettings, 'sandColor1', (v) => sandColor1.value.set(v))
+biomeF.addColor('Shore Sand 2', biomeSettings, 'sandColor2', (v) => sandColor2.value.set(v))
+biomeF.addColor('Soil 1', biomeSettings, 'dirtColor1', (v) => dirtColor1.value.set(v))
+biomeF.addColor('Soil 2', biomeSettings, 'dirtColor2', (v) => dirtColor2.value.set(v))
+biomeF.addColor('Snow 1', biomeSettings, 'grassColor1', (v) => grassColor1.value.set(v))
+biomeF.addColor('Ice Snow 2', biomeSettings, 'grassColor2', (v) => grassColor2.value.set(v))
 biomeF.addColor('Water', biomeSettings, 'waterColor', (v) => waterColor.value.set(v))
 biomeF.addColor('Water Deep', biomeSettings, 'waterColorDeep', (v) => waterColorDeep.value.set(v))
+biomeF.addColor('Rock 1', biomeSettings, 'rockColor1', (v) => rockColor1.value.set(v))
+biomeF.addColor('Rock 2', biomeSettings, 'rockColor2', (v) => rockColor2.value.set(v))
+biomeF.addColor('High Cap', biomeSettings, 'capColor', (v) => capColor.value.set(v))
 
 const dustF = createFolder('Dust')
 dustF.addCheckbox('Enabled', dustSettings, 'enabled')
@@ -1317,11 +1513,11 @@ const windSettings = {
   dirX: -4.0, dirZ: 2.0, gustStrength: 3.5, turbulence: 1.8,
   spawnRadius: 60, spawnHeight: 25, particleSize: 2.0, sizeVariance: 2.0,
   lifetime: 4, lifetimeVariance: 3, opacity: 0.45, drag: 0.985,
-  colorR: 0.92, colorG: 0.94, colorB: 0.98,
+  colorR: activeTheme.wind[0], colorG: activeTheme.wind[1], colorB: activeTheme.wind[2],
 }
 
 const windDustMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color(0.90, 0.93, 0.98),
+  color: new THREE.Color(activeTheme.wind[0], activeTheme.wind[1], activeTheme.wind[2]),
   transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.2, map: dustTexture,
 })
 const windDustIMesh = new THREE.InstancedMesh(dustQuadGeo, windDustMat, WIND_DUST_COUNT)
@@ -1333,6 +1529,71 @@ windDustIMesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
 for (let i = 0; i < WIND_DUST_COUNT; i++) { _dustMat4.makeScale(0, 0, 0); windDustIMesh.setMatrixAt(i, _dustMat4) }
 windDustIMesh.instanceMatrix.needsUpdate = true
 scene.add(windDustIMesh)
+
+
+// ─── Sky atmosphere: pooled soft clouds + sun glow ─────────────────────
+// 36 sprites total, created once, drift slowly and wrap around the car.
+// No per-frame allocations; fog disabled so they read at horizon distance.
+const CLOUD_COUNT = 36
+const cloudGroup = new THREE.Group()
+scene.add(cloudGroup)
+const cloudSprites = []
+{
+  const cloudCanvas = document.createElement('canvas')
+  cloudCanvas.width = 256; cloudCanvas.height = 128
+  const cctx = cloudCanvas.getContext('2d')
+  const blobs = [[128, 74, 62], [82, 82, 44], [174, 82, 48], [108, 62, 40], [150, 60, 42], [60, 90, 30], [198, 90, 32]]
+  for (const [bx, by, br] of blobs) {
+    const g = cctx.createRadialGradient(bx, by, 0, bx, by, br)
+    g.addColorStop(0, 'rgba(255,255,255,0.85)')
+    g.addColorStop(0.55, 'rgba(255,255,255,0.42)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    cctx.fillStyle = g
+    cctx.fillRect(0, 0, 256, 128)
+  }
+  const cloudTexture = new THREE.CanvasTexture(cloudCanvas)
+  let seed = 7
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  for (let i = 0; i < CLOUD_COUNT; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: cloudTexture, color: activeTheme.cloud, transparent: true,
+      opacity: 0.5 + rnd() * 0.32, depthWrite: false, fog: false,
+    })
+    const sp = new THREE.Sprite(mat)
+    const angle = rnd() * Math.PI * 2
+    const radius = 110 + rnd() * 140
+    sp.position.set(Math.cos(angle) * radius, 46 + rnd() * 40, Math.sin(angle) * radius)
+    const w = 85 + rnd() * 95
+    sp.scale.set(w, w * (0.30 + rnd() * 0.12), 1)
+    sp.userData.drift = 0.7 + rnd() * 0.9
+    cloudGroup.add(sp)
+    cloudSprites.push(sp)
+  }
+}
+const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: dustTexture, color: activeTheme.sun, transparent: true,
+  opacity: 0.5, depthWrite: false, fog: false,
+}))
+sunGlow.scale.set(150, 150, 1)
+scene.add(sunGlow)
+
+function updateClouds(dt) {
+  for (const sp of cloudSprites) {
+    sp.position.x += sp.userData.drift * dt
+    // Wrap around the car so the sky never empties (range +-300)
+    if (sp.position.x - chassisPos.x > 300) sp.position.x -= 600
+    if (sp.position.x - chassisPos.x < -300) sp.position.x += 600
+    if (sp.position.z - chassisPos.z > 300) sp.position.z -= 600
+    if (sp.position.z - chassisPos.z < -300) sp.position.z += 600
+  }
+  // Sun glow sits toward the sun azimuth/elevation, far beyond the fog
+  const az = (lightSettings.azimuth * Math.PI) / 180
+  const el = (lightSettings.elevation * Math.PI) / 180
+  sunGlow.position.set(
+    chassisPos.x + Math.cos(el) * Math.sin(az) * 320,
+    chassisPos.y + Math.sin(el) * 320,
+    chassisPos.z + Math.cos(el) * Math.cos(az) * 320)
+}
 
 // ─── Rocks & Bushes Scatter (persistent cell-based) ─────────────────────
 const _rockGeoCache = []
@@ -1384,21 +1645,139 @@ function createBushGeometry(seed) {
 
 const SCATTER_CELL = 14
 const SCATTER_RANGE = 12
-const rockMat = new THREE.MeshStandardMaterial({ color: '#8a96a8', roughness: 0.85, metalness: 0.05 })
-const rockMat2 = new THREE.MeshStandardMaterial({ color: '#9aa4b4', roughness: 0.88, metalness: 0.03 })
-const rockMat3 = new THREE.MeshStandardMaterial({ color: '#7a8898', roughness: 0.82, metalness: 0.08 })
+const rockMat = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[0], roughness: 0.95, metalness: 0 })
+const rockMat2 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[1], roughness: 0.97, metalness: 0 })
+const rockMat3 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[2], roughness: 0.93, metalness: 0 })
 const rockMats = [rockMat, rockMat2, rockMat3]
 
-const bushMat = new THREE.MeshStandardMaterial({ color: '#2a4a3a', roughness: 0.85, metalness: 0 })
-const bushMat2 = new THREE.MeshStandardMaterial({ color: '#1e3e2e', roughness: 0.9, metalness: 0 })
-const bushMat3 = new THREE.MeshStandardMaterial({ color: '#355545', roughness: 0.82, metalness: 0 })
+const bushMat = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.bush[0], roughness: 1.0, metalness: 0 })
+const bushMat2 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.bush[1], roughness: 1.0, metalness: 0 })
+const bushMat3 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.bush[2], roughness: 0.98, metalness: 0 })
 const bushMats = [bushMat, bushMat2, bushMat3]
 
 // ─── Ancient Ruin Materials ─────────────────────────────────────────────
-const ruinMat1 = new THREE.MeshStandardMaterial({ color: '#a0aab8', roughness: 0.95, metalness: 0.02 })
-const ruinMat2 = new THREE.MeshStandardMaterial({ color: '#94a0b0', roughness: 0.92, metalness: 0.03 })
-const ruinMat3 = new THREE.MeshStandardMaterial({ color: '#8892a2', roughness: 0.97, metalness: 0.01 })
+const ruinMat1 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.ruin[0], roughness: 0.96, metalness: 0 })
+const ruinMat2 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.ruin[1], roughness: 0.94, metalness: 0 })
+const ruinMat3 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.ruin[2], roughness: 0.98, metalness: 0 })
 const ruinMats = [ruinMat1, ruinMat2, ruinMat3]
+
+
+// ─── Theme decoration: trees / cactus / tufts (merged, cached) ─────────
+// Performance budget: every decoration is ONE merged mesh sharing one of a
+// handful of cached geometries + one vertex-color material. No per-frame
+// allocations; cells build/remove them like rocks and bushes.
+const decorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+const tumbleMat = new THREE.MeshStandardMaterial({ color: activeTheme.decor.dead, roughness: 1, metalness: 0, wireframe: true })
+const _decorGeoCache = new Set()
+const _decorVariants = { pine: [], snowPine: [], leaf: [], cactus: [], tuft: [], dead: [], tumble: null }
+
+const _baseTrunk = new THREE.CylinderGeometry(0.09, 0.15, 1, 6)
+const _baseCone = new THREE.ConeGeometry(1, 1, 8)
+const _baseLeaf = new THREE.SphereGeometry(1, 9, 7)
+const _baseCactus = new THREE.CylinderGeometry(0.24, 0.28, 1, 8)
+const _baseCactusTop = new THREE.SphereGeometry(0.24, 8, 6)
+const _baseArm = new THREE.CylinderGeometry(0.12, 0.12, 1, 7)
+const _baseBlade = new THREE.ConeGeometry(0.10, 1, 5)
+
+function _coloredPart(geo, color, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+  const g = geo.clone()
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(px, py, pz),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+    new THREE.Vector3(sx, sy, sz))
+  g.applyMatrix4(m)
+  const c = new THREE.Color(color)
+  const count = g.attributes.position.count
+  const colors = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) { colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return g
+}
+
+function _mergeDecor(parts) {
+  const merged = mergeGeometries(parts, false)
+  for (const part of parts) part.dispose()
+  _decorGeoCache.add(merged)
+  return merged
+}
+
+function buildDecorVariants() {
+  if (_decorVariants.pine.length) return
+  const d = activeTheme.decor
+  for (let i = 0; i < 3; i++) {
+    const w = 1 + (i - 1) * 0.12 // width variation per variant
+    // Pine: trunk + 3 stacked cones (~4.1 units tall at scale 1)
+    _decorVariants.pine.push(_mergeDecor([
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.55, 0, 1, 1.1, 1),
+      _coloredPart(_baseCone, d.pine[i], 0, 1.55, 0, 1.05 * w, 1.9, 1.05 * w),
+      _coloredPart(_baseCone, d.pine[(i + 1) % 3], 0, 2.55, 0, 0.78 * w, 1.6, 0.78 * w),
+      _coloredPart(_baseCone, d.pine[i], 0, 3.45, 0, 0.48 * w, 1.3, 0.48 * w),
+    ]))
+    // Frosted pine: same silhouette + snow caps on each tier
+    _decorVariants.snowPine.push(_mergeDecor([
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.55, 0, 1, 1.1, 1),
+      _coloredPart(_baseCone, d.pine[i], 0, 1.55, 0, 1.05 * w, 1.9, 1.05 * w),
+      _coloredPart(_baseCone, d.cap, 0, 1.98, 0, 0.72 * w, 1.05, 0.72 * w),
+      _coloredPart(_baseCone, d.pine[(i + 1) % 3], 0, 2.55, 0, 0.78 * w, 1.6, 0.78 * w),
+      _coloredPart(_baseCone, d.cap, 0, 2.92, 0, 0.54 * w, 0.9, 0.54 * w),
+      _coloredPart(_baseCone, d.pine[i], 0, 3.45, 0, 0.48 * w, 1.3, 0.48 * w),
+      _coloredPart(_baseCone, d.cap, 0, 3.78, 0, 0.32 * w, 0.72, 0.32 * w),
+    ]))
+    // Round leaf tree: thicker trunk + 3 canopy spheres
+    _decorVariants.leaf.push(_mergeDecor([
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.8, 0, 1.5, 1.6, 1.5),
+      _coloredPart(_baseLeaf, d.leaf[i], 0, 2.6, 0, 1.15 * w, 1.0, 1.15 * w),
+      _coloredPart(_baseLeaf, d.leaf[(i + 1) % 3], 0.7, 3.1, 0.2, 0.85, 0.75, 0.85),
+      _coloredPart(_baseLeaf, d.leaf[(i + 2) % 3], -0.65, 3.0, -0.25, 0.75, 0.68, 0.75),
+    ]))
+    // Saguaro cactus: main column + arms (variant decides arm layout)
+    const parts = [
+      _coloredPart(_baseCactus, d.cactus[i], 0, 1.1, 0, 1, 2.2, 1),
+      _coloredPart(_baseCactusTop, d.cactus[i], 0, 2.2, 0, 1, 0.8, 1),
+    ]
+    if (i !== 1) { // left arm
+      parts.push(_coloredPart(_baseArm, d.cactus[i], -0.36, 1.25, 0, 1, 0.55, 1, 0, 0, Math.PI / 2))
+      parts.push(_coloredPart(_baseArm, d.cactus[(i + 1) % 3], -0.62, 1.62, 0, 1, 0.85, 1))
+      parts.push(_coloredPart(_baseCactusTop, d.cactus[(i + 1) % 3], -0.62, 2.05, 0, 0.55, 0.45, 0.55))
+    }
+    if (i !== 2) { // right arm, a bit higher
+      parts.push(_coloredPart(_baseArm, d.cactus[i], 0.36, 1.55, 0, 1, 0.55, 1, 0, 0, Math.PI / 2))
+      parts.push(_coloredPart(_baseArm, d.cactus[(i + 2) % 3], 0.62, 1.95, 0, 1, 0.95, 1))
+      parts.push(_coloredPart(_baseCactusTop, d.cactus[(i + 2) % 3], 0.62, 2.42, 0, 0.55, 0.45, 0.55))
+    }
+    _decorVariants.cactus.push(_mergeDecor(parts))
+  }
+  // Grass / dry tufts: 6 tilted blades merged (~0.55 tall)
+  for (let v = 0; v < 2; v++) {
+    const parts = []
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2 + v * 0.7
+      const tilt = 0.35 + ((b * 37 + v * 11) % 10) / 10 * 0.35
+      parts.push(_coloredPart(_baseBlade, b % 2 ? d.tuft : d.dead,
+        Math.cos(a) * 0.14, 0.26, Math.sin(a) * 0.14,
+        1, 0.55 + ((b * 13) % 10) / 10 * 0.3, 1,
+        Math.sin(a) * tilt, 0, -Math.cos(a) * tilt))
+    }
+    _decorVariants.tuft.push(_mergeDecor(parts))
+  }
+  // Dead shrub: squashed dry spheres
+  for (let v = 0; v < 2; v++) {
+    _decorVariants.dead.push(_mergeDecor([
+      _coloredPart(_baseLeaf, d.dead, 0, 0.28, 0, 0.55, 0.34, 0.55),
+      _coloredPart(_baseLeaf, d.tuft, 0.35, 0.22, 0.15, 0.38, 0.26, 0.38),
+      _coloredPart(_baseLeaf, d.dead, -0.32, 0.2, -0.12, 0.34, 0.24, 0.34),
+    ]))
+  }
+  _decorVariants.tumble = new THREE.IcosahedronGeometry(0.45, 1)
+  _decorGeoCache.add(_decorVariants.tumble)
+}
+
+function terrainSlope(wx, wz) {
+  const e = 1.4
+  const dx = getTerrainHeight(wx + e, wz) - getTerrainHeight(wx - e, wz)
+  const dz = getTerrainHeight(wx, wz + e) - getTerrainHeight(wx, wz - e)
+  return Math.sqrt(dx * dx + dz * dz) / (2 * e)
+}
 
 function createRuinColumn(seed, broken) {
   const group = new THREE.Group()
@@ -2020,6 +2399,69 @@ function buildCell(cellX, cellZ) {
     }
   }
 
+
+  // Theme decoration: trees / cactus / tufts / dead shrubs.
+  // Budget: ~0.9 added meshes per cell (1 tree-or-cactus chance + up to
+  // 2 tiny tufts), all merged+cached; small decor has no collider.
+  buildDecorVariants()
+  {
+    const treeChance = activeThemeName === 'green' ? 0.16 : 0.13
+    if (seededRand(wx0, wz0, 40) < treeChance) {
+      const wx = wx0 + (seededRand(wx0, wz0, 41) - 0.5) * SCATTER_CELL * 0.8
+      const wz = wz0 + (seededRand(wx0, wz0, 42) - 0.5) * SCATTER_CELL * 0.8
+      const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
+      if (h >= biomeSettings.waterLevel + 1.0 && h <= 11 && terrainSlope(wx, wz) < 0.55) {
+        const variant = Math.floor(seededRand(wx0, wz0, 44) * 3)
+        let geo
+        if (activeThemeName === 'desert') geo = _decorVariants.cactus[variant]
+        else if (activeThemeName === 'snowfield') geo = _decorVariants.snowPine[variant]
+        else geo = seededRand(wx0, wz0, 47) < 0.6 ? _decorVariants.pine[variant] : _decorVariants.leaf[variant]
+        const scale = activeThemeName === 'desert' ? 1.05 + seededRand(wx0, wz0, 43) * 0.75 : 0.85 + seededRand(wx0, wz0, 43) * 0.6
+        const mesh = new THREE.Mesh(geo, decorMat)
+        mesh.position.set(wx, h - 0.06, wz)
+        mesh.rotation.y = seededRand(wx0, wz0, 45) * Math.PI * 2
+        mesh.scale.setScalar(scale)
+        mesh.castShadow = true; mesh.receiveShadow = true
+        scatterGroup.add(mesh); objs.push(mesh)
+        // One cheap solid trunk collider (same helper as large ruins)
+        addSolidCollider(mesh, key, 0.28 * scale, 1.4 * scale, 0.28 * scale)
+      }
+    }
+    // Grass / dry tufts — tiny, no collider, no shadow casting
+    const tuftChance = activeThemeName === 'snowfield' ? 0.22 : 0.38
+    for (let k = 0; k < 2; k++) {
+      if (seededRand(wx0, wz0, 50 + k * 10) >= tuftChance) continue
+      const wx = wx0 + (seededRand(wx0, wz0, 51 + k * 10) - 0.5) * SCATTER_CELL * 0.9
+      const wz = wz0 + (seededRand(wx0, wz0, 52 + k * 10) - 0.5) * SCATTER_CELL * 0.9
+      const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
+      if (h < biomeSettings.waterLevel + 0.4 || terrainSlope(wx, wz) >= 0.8) continue
+      const mesh = new THREE.Mesh(_decorVariants.tuft[k], decorMat)
+      mesh.position.set(wx, h - 0.03, wz)
+      mesh.rotation.y = seededRand(wx0, wz0, 53 + k * 10) * Math.PI * 2
+      mesh.scale.setScalar(1.0 + seededRand(wx0, wz0, 54 + k * 10) * 0.9)
+      mesh.receiveShadow = true
+      scatterGroup.add(mesh); objs.push(mesh)
+    }
+    // Dead shrub (snow/green) or tumbleweed (desert) — sparse, no collider
+    if (seededRand(wx0, wz0, 70) < 0.07) {
+      const wx = wx0 + (seededRand(wx0, wz0, 71) - 0.5) * SCATTER_CELL * 0.8
+      const wz = wz0 + (seededRand(wx0, wz0, 72) - 0.5) * SCATTER_CELL * 0.8
+      const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
+      if (h >= biomeSettings.waterLevel + 0.6 && terrainSlope(wx, wz) < 0.7) {
+        const isTumble = activeThemeName === 'desert'
+        const mesh = isTumble
+          ? new THREE.Mesh(_decorVariants.tumble, tumbleMat)
+          : new THREE.Mesh(_decorVariants.dead[Math.floor(seededRand(wx0, wz0, 74) * 2)], decorMat)
+        const scale = 0.8 + seededRand(wx0, wz0, 73) * 0.7
+        mesh.position.set(wx, h + (isTumble ? 0.4 * scale : -0.03), wz)
+        mesh.rotation.y = seededRand(wx0, wz0, 75) * Math.PI * 2
+        mesh.scale.setScalar(scale)
+        mesh.castShadow = true; mesh.receiveShadow = true
+        scatterGroup.add(mesh); objs.push(mesh)
+      }
+    }
+  }
+
   // Ancient ruins — spawn on sandy areas, less frequent
   const r3 = seededRand(wx0, wz0, 20)
   if (r3 < 0.04) {
@@ -2075,7 +2517,7 @@ function removeCell(key) {
   for (const obj of objs) {
     scatterGroup.remove(obj)
     obj.traverse(c => {
-      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_sharedGeos?.has(c.geometry) && !_bushGeoCache.some(bg => { let found = false; bg.traverse(bc => { if (bc.geometry === c.geometry) found = true }); return found })) {
+      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_decorGeoCache.has(c.geometry) && !_sharedGeos?.has(c.geometry) && !_bushGeoCache.some(bg => { let found = false; bg.traverse(bc => { if (bc.geometry === c.geometry) found = true }); return found })) {
         c.geometry.dispose()
       }
     })
@@ -2228,9 +2670,9 @@ function updateWindDust(dt, cx, cy, cz) {
     const distFromCam = Math.sqrt((d.x - cx) ** 2 + (d.z - cz) ** 2)
     const distFade = Math.max(0, 1 - distFromCam / (windSettings.spawnRadius * 1.2))
     
-    windDustColors[i*3] = 0.90
-    windDustColors[i*3+1] = 0.93
-    windDustColors[i*3+2] = 0.98
+    windDustColors[i*3] = windSettings.colorR
+    windDustColors[i*3+1] = windSettings.colorG
+    windDustColors[i*3+2] = windSettings.colorB
     
     _dustPos.set(d.x, d.y, d.z)
     _dustScale.set(s * distFade, s * distFade, s * distFade)
@@ -2515,6 +2957,7 @@ async function animate() {
     spawnWindDust(chassisPos.x, chassisPos.y, chassisPos.z)
   }
   updateWindDust(FIXED_DT, camera.position.x, camera.position.y, camera.position.z)
+  updateClouds(FIXED_DT)
 
   if (chassisPos.y < -30) resetCar()
 
