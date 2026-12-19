@@ -220,14 +220,14 @@
     .gu-panel { background: rgba(16,28,42,.86); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; box-shadow: 0 18px 44px rgba(4,10,18,.45); backdrop-filter: blur(10px); }
     /* homepage */
     .gu-balances { position: absolute; top: 28px; right: 34px; display: flex; gap: 12px; }
-    .gu-hero { position: absolute; left: clamp(28px, 6vw, 84px); top: clamp(28px, 8vh, 64px); width: min(480px, 46vw); }
+    .gu-hero { position: absolute; left: 0; top: 0; bottom: 0; height: 100%; width: min(580px, 52vw); padding: clamp(30px, 5.5vh, 60px) clamp(30px, 4.5vw, 76px); display: flex; flex-direction: column; justify-content: space-between; }
     .gu-hero h1 { font-size: clamp(42px, 5.2vw, 68px); line-height: 1.02; font-weight: 900; letter-spacing: .01em; text-shadow: 0 4px 24px rgba(4,10,18,.45); }
-    .gu-subtitle { font-size: 19px; font-weight: 600; line-height: 1.45; color: #e8f0f7; margin: 16px 0 26px; text-shadow: 0 2px 12px rgba(4,10,18,.6); }
+    .gu-subtitle { font-size: 19px; font-weight: 600; line-height: 1.45; color: #e8f0f7; margin: 16px 0 0; text-shadow: 0 2px 12px rgba(4,10,18,.6); }
     .gu-menucol { display: flex; flex-direction: column; gap: 13px; width: min(320px, 100%); }
     .gu-menucol .gu-btn { height: 60px; font-size: 21px; padding: 0 26px; border-radius: 16px; letter-spacing: .08em; }
     .gu-menucol .gu-btn .meta { margin-left: auto; font-size: 13px; font-weight: 700; opacity: .65; white-space: nowrap; }
     .gu-menucol .play { height: 68px; font-size: 25px; }
-    .gu-controls-note { margin-top: 14px; font-size: 14px; font-weight: 700; line-height: 1.5; color: #cfe0ee; text-shadow: 0 2px 10px rgba(4,10,18,.7); }
+    .gu-controls-note { font-size: 14px; font-weight: 700; line-height: 1.5; color: #cfe0ee; text-shadow: 0 2px 10px rgba(4,10,18,.7); }
     .gu-testbadge { color: #7ee7ff; letter-spacing: .04em; }
     .gu-theme-cards { position: absolute; right: 34px; bottom: 34px; display: flex; gap: 16px; }
     .gu-tcard { width: clamp(132px, 15vw, 196px); border-radius: 16px; overflow: hidden; background: rgba(13,24,38,.92); border: 2px solid rgba(255,255,255,.18); box-shadow: 0 16px 38px rgba(4,10,18,.5); cursor: pointer; padding: 0; text-align: left; color: #eef4fa; transition: transform .12s, border-color .12s; }
@@ -354,7 +354,7 @@
     #gu-fade { position: absolute; inset: 0; background: #0b1521; opacity: 0; pointer-events: none; transition: opacity .45s ease; }
     /* ── responsive: large desktop / laptop / small laptop / short screens ── */
     @media (min-width: 1800px) {
-      .gu-hero { left: 120px; top: 92px; width: 560px; } .gu-hero h1 { font-size: 84px; }
+      .gu-hero { width: 660px; padding: 72px 110px; } .gu-hero h1 { font-size: 84px; }
       .gu-subtitle { font-size: 22px; } .gu-menucol { width: 370px; }
       .gu-menucol .gu-btn { height: 68px; font-size: 24px; } .gu-menucol .play { height: 78px; font-size: 29px; }
       .gu-tcard { width: 232px; } .gu-tcard .thumb { height: 126px; }
@@ -362,7 +362,7 @@
       .gu-speed { width: 290px; } .gu-garage-wrap { grid-template-columns: 760px 1fr; padding: 48px 80px; }
     }
     @media (max-width: 1100px) {
-      .gu-hero { left: 36px; top: 36px; width: min(430px, 48vw); } .gu-hero h1 { font-size: clamp(40px, 5.4vw, 54px); }
+      .gu-hero { width: min(500px, 52vw); padding: 38px 40px; } .gu-hero h1 { font-size: clamp(40px, 5.4vw, 54px); }
       .gu-theme-cards { right: 18px; bottom: 18px; gap: 10px; } .gu-tcard { width: 146px; } .gu-tcard .thumb { height: 74px; }
       .gu-controls-note { font-size: 12.5px; }
       .gu-grid { grid-template-columns: repeat(2, 1fr); }
@@ -373,8 +373,8 @@
       .gu-balances { top: 18px; right: 18px; } .gu-pill { font-size: 16px; padding: 8px 14px 8px 10px; }
     }
     @media (max-width: 840px) {
-      .gu-hero { left: 22px; top: 22px; width: 54vw; } .gu-hero h1 { font-size: 38px; }
-      .gu-subtitle { font-size: 15px; margin: 10px 0 16px; }
+      .gu-hero { width: 58vw; padding: 24px 24px; } .gu-hero h1 { font-size: 38px; }
+      .gu-subtitle { font-size: 15px; margin: 10px 0 0; }
       .gu-menucol { width: min(262px, 100%); gap: 10px; }
       .gu-menucol .gu-btn { height: 50px; font-size: 18px; padding: 0 18px; } .gu-menucol .play { height: 58px; font-size: 21px; }
       .gu-theme-cards { right: 12px; bottom: 12px; gap: 8px; } .gu-tcard { width: 116px; border-radius: 12px; }
@@ -397,8 +397,8 @@
       .gu-wrap { padding: 18px; } .gu-coinpill { top: 18px; right: 18px; }
     }
     @media (max-height: 700px) {
-      .gu-hero { top: 24px; } .gu-hero h1 { font-size: clamp(38px, 9vh, 54px); }
-      .gu-subtitle { font-size: 16px; margin: 10px 0 16px; }
+      .gu-hero { padding-top: 24px; padding-bottom: 24px; } .gu-hero h1 { font-size: clamp(38px, 9vh, 54px); }
+      .gu-subtitle { font-size: 16px; margin: 10px 0 0; }
       .gu-menucol { gap: 9px; } .gu-menucol .gu-btn { height: 50px; } .gu-menucol .play { height: 58px; }
       .gu-tcard .thumb { height: 66px; }
       .gu-minimap { width: clamp(112px, 22vh, 150px); height: clamp(112px, 22vh, 150px); }
@@ -4167,8 +4167,10 @@ uiRoot.innerHTML = `
     <button class="gu-btn gu-ghost gu-soundbtn" data-sound-btn title="Sound on — click to mute"></button>
   </div>
   <div class="gu-hero">
-    <h1>MOSSROAD<br><span class="gu-accent">EXPEDITION</span></h1>
-    <div class="gu-subtitle">Drive the roads, collect coins &amp; gem shards,<br>100 shards forge 1 diamond.</div>
+    <div class="gu-hero-top">
+      <h1>MOSSROAD<br><span class="gu-accent">EXPEDITION</span></h1>
+      <div class="gu-subtitle">Drive the roads, collect coins &amp; gem shards,<br>100 shards forge 1 diamond.</div>
+    </div>
     <div class="gu-menucol">
       <button class="gu-btn gu-primary play" id="gu-play">${I.play} PLAY <span class="meta" id="gu-play-meta"></span></button>
       <button class="gu-btn gu-ghost" id="gu-nav-missions">${I.flag} MISSIONS <span class="meta">24</span></button>
