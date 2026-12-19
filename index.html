@@ -426,7 +426,7 @@ const GROUND_Y_OFFSET = -0.15
 const HF_SIZE = 600
 const HF_RES = 200
 const HF_RETHRESHOLD = 150
-const GROUND_SNAP = 8
+const GROUND_SNAP = 16
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color('#c8d8e8')
@@ -445,7 +445,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap
 document.body.appendChild(renderer.domElement)
 await renderer.init()
 
-const stats = new Stats({ trackGPU: true })
+const stats = new Stats({ trackGPU: false })
 document.body.appendChild(stats.dom)
 stats.dom.style.display = 'none'
 stats.init(renderer)
@@ -727,7 +727,7 @@ let _groundPending = false
 let _groundTargetX = 0, _groundTargetZ = 0
 let _groundRow = 0
 let _groundBuffer = null // off-screen Float32Array for Z values
-const GROUND_ROWS_PER_FRAME = 80 // more rows per frame since we're not uploading each tick
+const GROUND_ROWS_PER_FRAME = 40 // more rows per frame since we're not uploading each tick
 const _groundSegsP1 = GROUND_SEGMENTS + 1
 
 function updateGround(px, pz) {
@@ -807,7 +807,7 @@ let _hfPending = false
 let _hfCx = 0, _hfCz = 0
 let _hfHeights = null
 let _hfRow = 0
-const HF_ROWS_PER_FRAME = 20 // reduced from 40 to spread load more
+const HF_ROWS_PER_FRAME = 12 // reduced from 40 to spread load more
 
 function createHeightfield(cx, cz) {
   _hfCx = cx; _hfCz = cz
@@ -1600,7 +1600,7 @@ const _rockGeoCache = []
 function createRockGeometry(seed) {
   if (_rockGeoCache.length < 12) {
     for (let g = 0; g < 12; g++) {
-      const geo = new THREE.SphereGeometry(1, 24, 16)
+      const geo = new THREE.SphereGeometry(1, 14, 10)
       const pos = geo.attributes.position
       const freq1 = 1.5 + g * 0.3, freq2 = 2.8 + g * 0.2
       for (let i = 0; i < pos.count; i++) {
@@ -1624,36 +1624,35 @@ function createRockGeometry(seed) {
 
 const _bushGeoCache = []
 function createBushGeometry(seed) {
+  // ONE merged vertex-color mesh per bush (previously a Group of ~16
+  // meshes — the single biggest draw-call cost in the scatter system).
   if (_bushGeoCache.length < 6) {
+    const berryColor = activeThemeName === 'snowfield' ? '#e8f0f6'
+      : activeThemeName === 'desert' ? '#c9a85c' : '#b8433a'
     for (let g = 0; g < 6; g++) {
-      const merged = new THREE.Group()
+      const parts = []
       const count = 6 + (g % 3)
       for (let i = 0; i < count; i++) {
         const r = 0.24 + ((Math.sin(g * 3.1 + i * 2.7) + 1) * 0.5) * 0.42
-        const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), bushMats[0])
         const a = i * 2.4 + g
         const dist = i === 0 ? 0 : 0.34 + (i % 3) * 0.14
-        sphere.position.set(Math.cos(a) * dist, r * 0.62 + Math.abs(Math.sin(g + i)) * 0.22, Math.sin(a) * dist)
-        sphere.scale.set(1 + (i % 3) * 0.14, 0.68 + Math.abs(Math.cos(g * 0.8 + i)) * 0.34, 1)
-        sphere.rotation.y = a
-        merged.add(sphere)
+        parts.push(_coloredPart(_baseLeaf, activeTheme.scatter.bush[i % 3],
+          Math.cos(a) * dist, r * 0.62 + Math.abs(Math.sin(g + i)) * 0.22, Math.sin(a) * dist,
+          r * (1 + (i % 3) * 0.14), r * (0.68 + Math.abs(Math.cos(g * 0.8 + i)) * 0.34), r, 0, a, 0))
       }
-      // Berry dots (green) / frosted tips (snow) / dry seed heads (desert):
-      // tiny spheres that keep their own material (name 'berry' skips re-tint)
-      const berryColor = activeThemeName === 'snowfield' ? '#e8f0f6'
-        : activeThemeName === 'desert' ? '#c9a85c' : '#b8433a'
-      const berryMat = new THREE.MeshStandardMaterial({ color: berryColor, roughness: 0.7 })
       for (let i = 0; i < 9; i++) {
         const a = i * 2.7 + g * 1.3
-        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), berryMat)
-        berry.name = 'berry'
-        berry.position.set(Math.cos(a) * 0.52, 0.42 + (i % 4) * 0.13, Math.sin(a) * 0.52)
-        merged.add(berry)
+        parts.push(_coloredPart(_baseLeaf, berryColor,
+          Math.cos(a) * 0.52, 0.42 + (i % 4) * 0.13, Math.sin(a) * 0.52,
+          0.045, 0.045, 0.045))
       }
-      _bushGeoCache.push(merged)
+      _bushGeoCache.push(_mergeDecor(parts))
     }
   }
-  return _bushGeoCache[Math.floor(((seed * 5.17) % 1 + 1) % 1 * 6)].clone()
+  const geo = _bushGeoCache[Math.floor(((seed * 5.17) % 1 + 1) % 1 * 6)]
+  const mesh = new THREE.Mesh(geo, bushMergedMat)
+  mesh.castShadow = true; mesh.receiveShadow = true
+  return mesh
 }
 
 const SCATTER_CELL = 14
@@ -1680,6 +1679,7 @@ const ruinMats = [ruinMat1, ruinMat2, ruinMat3]
 // handful of cached geometries + one vertex-color material. No per-frame
 // allocations; cells build/remove them like rocks and bushes.
 const decorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+const bushMergedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1.0, metalness: 0 })
 const tumbleMat = new THREE.MeshStandardMaterial({ color: activeTheme.decor.dead, roughness: 1, metalness: 0, wireframe: true })
 const _decorGeoCache = new Set()
 const _decorVariants = { pine: [], snowPine: [], leaf: [], cactus: [], tuft: [], dead: [], tumble: null,
@@ -2665,6 +2665,12 @@ function updateDebris(dt) {
 
 // Solid (non-destructible) colliders for large ruins
 const solidColliders = new Map()
+const _cellColliderHandles = new Map() // cellKey -> Set of handles (both maps)
+function _trackCollider(cellKey, handle) {
+  let set = _cellColliderHandles.get(cellKey)
+  if (!set) { set = new Set(); _cellColliderHandles.set(cellKey, set) }
+  set.add(handle)
+}
 
 function addSolidCollider(mesh, cellKey, halfW, halfH, halfD) {
   const wp = new THREE.Vector3()
@@ -2679,6 +2685,7 @@ function addSolidCollider(mesh, cellKey, halfW, halfH, halfD) {
     body
   )
   solidColliders.set(collider.handle, { mesh, body, collider, cellKey })
+  _trackCollider(cellKey, collider.handle)
 }
 
 function addDestructibleCollider(mesh, cellKey, halfW, halfH, halfD, isRuin) {
@@ -2695,6 +2702,7 @@ function addDestructibleCollider(mesh, cellKey, halfW, halfH, halfD, isRuin) {
     body
   )
   destructibleMap.set(collider.handle, { mesh, body, collider, cellKey, isRuin, halfW, halfH, halfD })
+  _trackCollider(cellKey, collider.handle)
 }
 
 // Track all shared/cached geometries to never dispose them
@@ -2704,6 +2712,7 @@ function destroyObject(handle, impactVel) {
   const info = destructibleMap.get(handle)
   if (!info) return
   destructibleMap.delete(handle)
+  _cellColliderHandles.get(info.cellKey)?.delete(handle)
   const { mesh, body, collider, cellKey, isRuin, halfW, halfH, halfD } = info
   const wp = new THREE.Vector3()
   try { mesh.getWorldPosition(wp) } catch (e) { wp.copy(mesh.position) }
@@ -2769,8 +2778,6 @@ function buildCell(cellX, cellZ) {
     if (h >= biomeSettings.sandEnd - 0.5) {
       const scale = 0.5 + seededRand(wx0, wz0, 13) * 0.8
       const bg = createBushGeometry(seededRand(wx0, wz0, 16))
-      const mat = bushMats[Math.floor(seededRand(wx0, wz0, 14) * 3)]
-      bg.traverse(c => { if (c.isMesh) { if (c.name !== 'berry') c.material = mat; c.castShadow = true; c.receiveShadow = true } })
       bg.position.set(wx, h - 0.05, wz)
       bg.scale.setScalar(scale)
       bg.rotation.y = seededRand(wx0, wz0, 15) * Math.PI * 2
@@ -2855,7 +2862,7 @@ function buildCell(cellX, cellZ) {
         seededRand(wx0, wz0, seedBase + 6) * Math.PI * 2,
         (seededRand(wx0, wz0, seedBase + 7) - 0.5) * 0.07)
       mesh.scale.setScalar(scale)
-      mesh.castShadow = scale > 0.8; mesh.receiveShadow = true
+      mesh.castShadow = false; mesh.receiveShadow = true
       scatterGroup.add(mesh); objs.push(mesh)
     }
     const wl = biomeSettings.waterLevel
@@ -2951,82 +2958,63 @@ function removeCell(key) {
   for (const obj of objs) {
     scatterGroup.remove(obj)
     obj.traverse(c => {
-      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_decorGeoCache.has(c.geometry) && !_sharedGeos?.has(c.geometry) && !_bushGeoCache.some(bg => { let found = false; bg.traverse(bc => { if (bc.geometry === c.geometry) found = true }); return found })) {
+      // Only per-cell geometries (desert ruins) are disposed; every cached
+      // geometry (rock/decor/bush/structure) lives in a shared cache set.
+      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_decorGeoCache.has(c.geometry) && !_sharedGeos.has(c.geometry)) {
         c.geometry.dispose()
       }
     })
   }
-  // Collect handles to remove, then remove outside iteration
-  const destroyHandles = []
-  const solidHandles = []
-  for (const [handle, info] of destructibleMap) {
-    if (info.cellKey === key) destroyHandles.push(handle)
-  }
-  for (const [handle, info] of solidColliders) {
-    if (info.cellKey === key) solidHandles.push(handle)
-  }
-  for (const handle of destroyHandles) {
-    const info = destructibleMap.get(handle)
-    if (info) {
-      try { physicsWorld.removeCollider(info.collider, false) } catch (e) {}
-      try { physicsWorld.removeRigidBody(info.body) } catch (e) {}
+  const handles = _cellColliderHandles.get(key)
+  if (handles) {
+    for (const handle of handles) {
+      const info = destructibleMap.get(handle) || solidColliders.get(handle)
+      if (info) {
+        try { physicsWorld.removeCollider(info.collider, false) } catch (e) {}
+        try { physicsWorld.removeRigidBody(info.body) } catch (e) {}
+      }
       destructibleMap.delete(handle)
-    }
-  }
-  for (const handle of solidHandles) {
-    const info = solidColliders.get(handle)
-    if (info) {
-      try { physicsWorld.removeCollider(info.collider, false) } catch (e) {}
-      try { physicsWorld.removeRigidBody(info.body) } catch (e) {}
       solidColliders.delete(handle)
     }
+    _cellColliderHandles.delete(key)
   }
   scatterCells.delete(key)
 }
 
 let _lastScatterCX = null, _lastScatterCZ = null
 let _scatterBuildQueue = []
-const SCATTER_CELLS_PER_FRAME = 2
-const MAX_SCATTER_CELLS = 800
+const SCATTER_CELLS_PER_FRAME = 4
+const MAX_SCATTER_CELLS = (SCATTER_RANGE * 2 + 1) * (SCATTER_RANGE * 2 + 1)
 
 function updateScatter(px, pz) {
   const cx = Math.round(px / SCATTER_CELL)
   const cz = Math.round(pz / SCATTER_CELL)
-
-  // Skip if player hasn't moved to a new cell
-  if (cx === _lastScatterCX && cz === _lastScatterCZ) return
+  if (cx === _lastScatterCX && cz === _lastScatterCZ && _scatterBuildQueue.length === 0) return
   _lastScatterCX = cx; _lastScatterCZ = cz
 
-  // Remove far-away cells first — remove MORE per update to keep count bounded
-  const maxDist = SCATTER_RANGE + 2
-  let removed = 0
+  // Remove ALL far-away cells (no cap): additions are a full new column
+  // (~25 cells) per cell crossed, so capping removal made the cell/mesh
+  // count grow without bound while driving — the freeze bug.
+  const maxDist = SCATTER_RANGE + 1
   for (const key of [...scatterCells.keys()]) {
-    if (removed >= 12) break
     const sep = key.indexOf(',')
     const kx = parseInt(key.substring(0, sep))
     const kz = parseInt(key.substring(sep + 1))
-    if (Math.abs(kx - cx) > maxDist || Math.abs(kz - cz) > maxDist) {
-      removeCell(key)
-      removed++
-    }
+    if (Math.abs(kx - cx) > maxDist || Math.abs(kz - cz) > maxDist) removeCell(key)
   }
 
-  // Queue cells to build (sorted by distance so nearest load first)
-  // Only queue if we're under the cell cap
-  if (scatterCells.size < MAX_SCATTER_CELLS) {
-    _scatterBuildQueue = []
-    for (let gx = -SCATTER_RANGE; gx <= SCATTER_RANGE; gx++) {
-      for (let gz = -SCATTER_RANGE; gz <= SCATTER_RANGE; gz++) {
-        const key = (cx + gx) + ',' + (cz + gz)
-        if (!scatterCells.has(key)) {
-          _scatterBuildQueue.push({ cx: cx + gx, cz: cz + gz, d: gx * gx + gz * gz })
-        }
+  // Queue every missing in-range cell, nearest first (no 80 cap: the cap
+  // left the world permanently half-built and refilled on every move).
+  _scatterBuildQueue = []
+  for (let gx = -SCATTER_RANGE; gx <= SCATTER_RANGE; gx++) {
+    for (let gz = -SCATTER_RANGE; gz <= SCATTER_RANGE; gz++) {
+      const key = (cx + gx) + ',' + (cz + gz)
+      if (!scatterCells.has(key)) {
+        _scatterBuildQueue.push({ cx: cx + gx, cz: cz + gz, d: gx * gx + gz * gz })
       }
     }
-    _scatterBuildQueue.sort((a, b) => a.d - b.d)
-    // Cap queue length to avoid massive backlogs
-    if (_scatterBuildQueue.length > 80) _scatterBuildQueue.length = 80
   }
+  _scatterBuildQueue.sort((a, b) => a.d - b.d)
 }
 
 function tickScatterBuild() {
@@ -3042,8 +3030,8 @@ function tickScatterBuild() {
 }
 
 updateScatter(0, 0)
-// Finish initial scatter synchronously
-while (_scatterBuildQueue.length > 0) tickScatterBuild()
+// Build the nearest cells synchronously; the rest stream in per-frame
+while (_scatterBuildQueue.length > 0 && scatterCells.size < 220) tickScatterBuild()
 
 let windDustIndex = 0
 let windTime = 0
@@ -3304,22 +3292,6 @@ async function animate() {
   if (!animate._scatterFrame) animate._scatterFrame = 0
   if (++animate._scatterFrame % 20 === 0) {
     updateScatter(chassisPos.x, chassisPos.z)
-    // Also do extra cleanup if cell count is getting high
-    if (scatterCells.size > MAX_SCATTER_CELLS * 0.9) {
-      const cx = Math.round(chassisPos.x / SCATTER_CELL)
-      const cz = Math.round(chassisPos.z / SCATTER_CELL)
-      const maxDist = SCATTER_RANGE + 2
-      let cleaned = 0
-      for (const key of [...scatterCells.keys()]) {
-        if (cleaned >= 20) break
-        const sep = key.indexOf(',')
-        const kx = parseInt(key.substring(0, sep))
-        const kz = parseInt(key.substring(sep + 1))
-        if (Math.abs(kx - cx) > maxDist || Math.abs(kz - cz) > maxDist) {
-          removeCell(key); cleaned++
-        }
-      }
-    }
   }
 
   waterMesh.position.x = chassisPos.x; waterMesh.position.z = chassisPos.z
@@ -3397,7 +3369,30 @@ async function animate() {
 
   renderer.render(scene, camera)
   stats.update()
-  try { await renderer.resolveTimestampsAsync('render'); await renderer.resolveTimestampsAsync('compute') } catch (e) {}
+  // Auto-quality governor: sustained slow frames -> lower pixel ratio,
+  // then shadow size. Never raises quality back (avoids oscillation).
+  {
+    const now = performance.now()
+    if (animate._lastT) {
+      const dtMs = now - animate._lastT
+      animate._ema = animate._ema ? animate._ema * 0.95 + dtMs * 0.05 : dtMs
+      if (++animate._qFrames >= 180) {
+        animate._qFrames = 0
+        if (animate._ema > 26 && (animate._qLevel || 0) < 3) {
+          animate._qLevel = (animate._qLevel || 0) + 1
+          const pr = [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1][animate._qLevel]
+          renderer.setPixelRatio(pr)
+          renderer.setSize(innerWidth, innerHeight)
+          if (animate._qLevel === 3 && dirLight.shadow.mapSize.x > 1024) {
+            dirLight.shadow.mapSize.set(1024, 1024)
+            if (dirLight.shadow.map) { dirLight.shadow.map.dispose(); dirLight.shadow.map = null }
+          }
+          console.info('Auto-quality level', animate._qLevel, 'pixelRatio', pr)
+        }
+      }
+    }
+    animate._lastT = now
+  }
   } catch (err) { console.error('Animation loop error:', err) }
 }
 
