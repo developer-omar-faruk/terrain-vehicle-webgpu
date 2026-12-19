@@ -322,6 +322,9 @@
     .gu-compass .gate { margin-top: 6px; font-weight: 800; font-size: 16px; }
     .gu-hud-topright { position: absolute; top: 26px; right: 30px; display: flex; gap: 12px; align-items: center; pointer-events: auto; }
     .gu-pausebtn { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    .gu-soundbtn { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .gu-soundbtn svg { width: 25px; height: 25px; }
+    .gu-balances .gu-soundbtn { height: 46px; border-radius: 999px; }
     .gu-pausebtn svg { width: 24px; height: 24px; }
     .gu-minimap { position: absolute; left: 30px; bottom: 30px; width: 190px; height: 190px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,.25); box-shadow: 0 18px 44px rgba(4,10,18,.45); background: rgba(13,24,38,.8); }
     .gu-minimap canvas { width: 100%; height: 100%; display: block; }
@@ -3513,6 +3516,10 @@ try {
   if (raw) save = { ...defaultSave(), ...JSON.parse(raw) }
 } catch (e) { /* private mode etc: play without save */ }
 function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch (e) {} }
+save.settings = save.settings || {}
+save.settings.sound = { volume: 0.8, muted: false, ...(save.settings.sound || {}) }
+save.settings.sound.volume = Math.min(1, Math.max(0, Number(save.settings.sound.volume ?? 0.8)))
+save.settings.sound.muted = !!save.settings.sound.muted
 const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0)
 const themeUnlocked = (t) => totalStars() >= THEME_UNLOCK_STARS[t]
 const missionStars = (id) => save.stars[id] || 0
@@ -3547,10 +3554,171 @@ const I = {
   flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3C9.5 8 10 4.5 12 2z"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg>',
+  speaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 6a9 9 0 0 1 0 12"/></svg>',
+  muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 6 6M22 9l-6 6"/></svg>',
 }
 const starsHtml = (n, big) => `<div class="${big ? 'gu-bigstars' : 'gu-stars'}">${[1, 2, 3].map(i => I.star.replace('<svg', `<svg class="${i <= n ? '' : 'off'}"`)).join('')}</div>`
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const fmtNum = (n) => n.toLocaleString('en-US')
+
+
+/* ── procedural sound effects (WebAudio, no external files) ── */
+const SFX = (() => {
+  let ctx = null, master = null, noiseBuffer = null
+  let engine = null, engineOn = false, lastEngineUpdate = 0
+  const lastPlayed = {}
+  const settings = () => {
+    save.settings = save.settings || {}
+    if (!save.settings.sound) save.settings.sound = { volume: 0.8, muted: false }
+    if (save.settings.sound.volume === undefined) save.settings.sound.volume = 0.8
+    if (save.settings.sound.muted === undefined) save.settings.sound.muted = false
+    return save.settings.sound
+  }
+  function ensure() {
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext
+        if (!AC) return null
+        ctx = new AC()
+        const comp = ctx.createDynamicsCompressor()
+        comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 6
+        master = ctx.createGain()
+        master.connect(comp); comp.connect(ctx.destination)
+        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+        const data = noiseBuffer.getChannelData(0)
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+        applyVolume()
+      }
+      if (ctx.state === 'suspended') ctx.resume()
+      return ctx
+    } catch (e) { return null }
+  }
+  function applyVolume() {
+    if (!master || !ctx) return
+    const st = settings()
+    master.gain.setTargetAtTime(st.muted ? 0 : st.volume, ctx.currentTime, 0.03)
+  }
+  function syncButtons() {
+    const st = settings()
+    document.querySelectorAll('[data-sound-btn]').forEach(b => {
+      b.innerHTML = st.muted ? I.muted : I.speaker
+      b.title = st.muted ? 'Sound off — click to unmute' : 'Sound on — click to mute'
+      b.setAttribute('aria-label', b.title)
+    })
+    const vol = document.getElementById('gu-sound-volume')
+    if (vol) vol.value = String(Math.round(st.volume * 100))
+    const mute = document.getElementById('gu-sound-mute')
+    if (mute) mute.textContent = st.muted ? 'Unmute sound' : 'Mute sound'
+  }
+  function tone(freq, dur = 0.12, { type = 'sine', gain = 0.12, delay = 0, slideTo = null } = {}) {
+    if (!ensure() || settings().muted) return
+    const t = ctx.currentTime + delay
+    const osc = ctx.createOscillator(), g = ctx.createGain()
+    osc.type = type; osc.frequency.setValueAtTime(freq, t)
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur)
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.03)
+  }
+  function noise(dur = 0.25, { gain = 0.14, delay = 0, type = 'lowpass', freq = 900, slideTo = null, q = 0.8 } = {}) {
+    if (!ensure() || settings().muted) return
+    const t = ctx.currentTime + delay
+    const src = ctx.createBufferSource(); src.buffer = noiseBuffer; src.loop = true
+    const filter = ctx.createBiquadFilter(); filter.type = type; filter.Q.value = q
+    filter.frequency.setValueAtTime(freq, t)
+    if (slideTo) filter.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.015)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    src.connect(filter); filter.connect(g); g.connect(master)
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.03)
+  }
+  function throttled(name, ms) {
+    const now = performance.now()
+    if (lastPlayed[name] && now - lastPlayed[name] < ms) return true
+    lastPlayed[name] = now; return false
+  }
+  function play(name, opts = {}) {
+    if (settings().muted) return
+    switch (name) {
+      case 'hover': if (!throttled(name, 90)) tone(880, 0.035, { gain: 0.012 }); break
+      case 'click': tone(680, 0.055, { type: 'triangle', gain: 0.045, slideTo: 480 }); break
+      case 'select': tone(540, 0.09, { type: 'triangle', gain: 0.07 }); tone(810, 0.12, { type: 'triangle', gain: 0.06, delay: 0.055 }); break
+      case 'count': tone(440, 0.14, { type: 'square', gain: 0.055 }); break
+      case 'go': tone(880, 0.38, { type: 'square', gain: 0.075 }); tone(1320, 0.3, { gain: 0.045, delay: 0.03 }); break
+      case 'gate': tone(880, 0.16, { gain: 0.09 }); tone(1318, 0.24, { gain: 0.08, delay: 0.09 }); break
+      case 'treasure': [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.16, { gain: 0.055, delay: i * 0.055 })); break
+      case 'coin': tone(988, 0.09, { type: 'square', gain: 0.04 }); tone(1319, 0.18, { type: 'square', gain: 0.04, delay: 0.07 }); break
+      case 'fanfare': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.34, { type: 'triangle', gain: 0.1, delay: i * 0.13 })); break
+      case 'unlock': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.09, delay: i * 0.1 })); break
+      case 'locked': if (!throttled(name, 250)) { tone(165, 0.16, { type: 'sawtooth', gain: 0.055 }); tone(147, 0.2, { type: 'sawtooth', gain: 0.05, delay: 0.13 }) } break
+      case 'smash': if (!throttled(name, 90)) { noise(0.22, { gain: Math.min(0.22, 0.1 + (opts.power || 5) * 0.012), freq: 750, slideTo: 180 }); tone(95, 0.18, { gain: 0.12, slideTo: 48 }) } break
+      case 'crash': if (!throttled(name, 450)) { noise(0.38, { gain: 0.2, freq: 1100, slideTo: 160 }); tone(72, 0.32, { gain: 0.16, slideTo: 38 }) } break
+      case 'jump': tone(290, 0.28, { type: 'triangle', gain: 0.07, slideTo: 720 }); noise(0.2, { gain: 0.035, type: 'bandpass', freq: 700, slideTo: 1500 }); break
+      case 'land': if (!throttled(name, 250)) { noise(0.16, { gain: 0.11, freq: 420, slideTo: 120 }); tone(82, 0.16, { gain: 0.1, slideTo: 45 }) } break
+      case 'boost': if (!throttled(name, 500)) noise(0.55, { gain: 0.1, type: 'bandpass', freq: 420, slideTo: 1900, q: 1.4 }); break
+      case 'splash': if (!throttled(name, 420)) noise(0.38, { gain: 0.09, type: 'bandpass', freq: 950, slideTo: 420, q: 0.7 }); break
+      case 'skid': if (!throttled(name, 380)) noise(0.2, { gain: 0.028, type: 'bandpass', freq: 1250, slideTo: 900, q: 7 }); break
+      case 'pause': tone(620, 0.12, { type: 'triangle', gain: 0.06, slideTo: 420 }); break
+      case 'resume': tone(420, 0.12, { type: 'triangle', gain: 0.06, slideTo: 680 }); break
+    }
+  }
+  function buildEngine() {
+    const gain = ctx.createGain(); gain.gain.value = 0
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 520; filter.Q.value = 2.2
+    const osc1 = ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = 58
+    const osc2 = ctx.createOscillator(); osc2.type = 'square'; osc2.frequency.value = 29
+    const oscGain = ctx.createGain(); oscGain.gain.value = 0.5
+    const subGain = ctx.createGain(); subGain.gain.value = 0.34
+    osc1.connect(oscGain); osc2.connect(subGain); oscGain.connect(filter); subGain.connect(filter)
+    const road = ctx.createBufferSource(); road.buffer = noiseBuffer; road.loop = true
+    const roadFilter = ctx.createBiquadFilter(); roadFilter.type = 'bandpass'; roadFilter.frequency.value = 650; roadFilter.Q.value = 0.55
+    const roadGain = ctx.createGain(); roadGain.gain.value = 0
+    road.connect(roadFilter); roadFilter.connect(roadGain); roadGain.connect(gain)
+    filter.connect(gain); gain.connect(master)
+    osc1.start(); osc2.start(); road.start()
+    return { gain, filter, osc1, osc2, roadGain, roadFilter }
+  }
+  function engineStart() {
+    if (!ensure()) return
+    if (!engine) engine = buildEngine()
+    engineOn = true
+    engine.gain.gain.setTargetAtTime(settings().muted ? 0 : 0.055, ctx.currentTime, 0.18)
+  }
+  function engineStop() {
+    engineOn = false
+    if (engine && ctx) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12)
+  }
+  function engineUpdate(speed = 0, accel = 0, boosting = false) {
+    if (!engineOn || !engine || !ctx) return
+    const now = performance.now()
+    if (now - lastEngineUpdate < 80) return
+    lastEngineUpdate = now
+    const rpm = Math.min(1, Math.abs(speed) / 34)
+    const freq = 54 + rpm * 118 + Math.max(0, accel) * 16 + (boosting ? 24 : 0)
+    const t = ctx.currentTime
+    engine.osc1.frequency.setTargetAtTime(freq, t, 0.09)
+    engine.osc2.frequency.setTargetAtTime(freq * 0.5, t, 0.09)
+    engine.filter.frequency.setTargetAtTime(460 + rpm * 1250 + (boosting ? 500 : 0), t, 0.1)
+    engine.gain.gain.setTargetAtTime(settings().muted ? 0 : 0.045 + rpm * 0.045 + Math.max(0, accel) * 0.014, t, 0.12)
+    engine.roadGain.gain.setTargetAtTime(Math.min(0.045, rpm * 0.05), t, 0.15)
+    engine.roadFilter.frequency.setTargetAtTime(520 + rpm * 850, t, 0.15)
+  }
+  function setVolume(v) {
+    settings().volume = Math.min(1, Math.max(0, v)); persistSave(); ensure(); applyVolume(); syncButtons()
+  }
+  function toggleMute() {
+    ensure()
+    settings().muted = !settings().muted; persistSave(); applyVolume(); syncButtons()
+    if (!settings().muted) play('select')
+    return settings().muted
+  }
+  return { ensure, play, engineStart, engineStop, engineUpdate, setVolume, toggleMute, syncButtons,
+    get state() { return { context: ctx ? ctx.state : 'not-created', muted: settings().muted, volume: settings().volume, engineOn } } }
+})()
+let sfxPrevBoosting = false, sfxWasAirborne = false, sfxPrevVy = 0
 
 /* ── DOM ── */
 const uiRoot = document.createElement('div')
@@ -3561,6 +3729,7 @@ uiRoot.innerHTML = `
     <div class="gu-pill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
     <div class="gu-pill"><span class="gu-gem-ic">${I.gem}</span><span data-bal="gems"></span></div>
     <div class="gu-pill"><span class="gu-star-ic">${I.star}</span><span data-bal="stars"></span></div>
+    <button class="gu-btn gu-ghost gu-soundbtn" data-sound-btn title="Sound on — click to mute"></button>
   </div>
   <div class="gu-hero">
     <h1>MOSSROAD<br><span class="gu-accent">EXPEDITION</span></h1>
@@ -3628,6 +3797,7 @@ uiRoot.innerHTML = `
   <div class="gu-hud-topright">
     <div class="gu-pill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
     <div class="gu-pill"><span class="gu-gem-ic">${I.gem}</span><span id="gu-hud-treasure">0</span></div>
+    <button class="gu-btn gu-ghost gu-soundbtn" data-sound-btn title="Sound on — click to mute"></button>
     <button class="gu-btn gu-ghost gu-pausebtn" id="gu-pause-btn" title="Pause (Esc)">${I.pause}</button>
   </div>
   <div class="gu-minimap"><canvas id="gu-minimap-canvas" width="190" height="190"></canvas><div class="n">N</div></div>
@@ -3675,6 +3845,21 @@ const screens = { home: $('gu-home'), missions: $('gu-missions'), garage: $('gu-
 let gameState = 'home' // home|missions|garage|countdown|driving|paused|result
 let selectedTheme = THEME_ORDER.includes(save.theme) && themeUnlocked(save.theme) ? save.theme : 'green'
 let missionTabTheme = selectedTheme
+SFX.syncButtons()
+document.addEventListener('pointerdown', (e) => {
+  SFX.ensure()
+  const btn = e.target.closest && e.target.closest('button')
+  if (btn && !btn.hasAttribute('data-sound-btn')) SFX.play('click')
+}, true)
+document.addEventListener('mouseover', (e) => {
+  const btn = e.target.closest && e.target.closest('button')
+  if (btn && !btn.contains(e.relatedTarget)) SFX.play('hover')
+})
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('[data-sound-btn]')
+  if (btn) SFX.toggleMute()
+})
+addEventListener('keydown', () => SFX.ensure(), true)
 function showScreen(name) {
   for (const [k, el] of Object.entries(screens)) el.classList.toggle('on', k === name)
 }
@@ -3761,6 +3946,7 @@ function renderThemeCards() {
   })
 }
 function showLockedPopup(name) {
+  SFX.play('locked')
   const need = THEME_UNLOCK_STARS[name]
   $('gu-locked-title').textContent = `${MAP_THEMES[name].label} is locked`
   $('gu-locked-text').innerHTML = `This map is still locked. Earn <b>${need} stars</b> in missions to unlock the ${MAP_THEMES[name].label} map.`
@@ -3779,7 +3965,7 @@ function renderMissions() {
   $('gu-mission-tabs').querySelectorAll('[data-tab]').forEach(tab => {
     tab.addEventListener('click', () => {
       const name = tab.dataset.tab
-      if (!themeUnlocked(name)) { toast(`${MAP_THEMES[name].label} is locked — earn ${THEME_UNLOCK_STARS[name]} stars to unlock`); return }
+      if (!themeUnlocked(name)) { SFX.play('locked'); toast(`${MAP_THEMES[name].label} is locked — earn ${THEME_UNLOCK_STARS[name]} stars to unlock`); return }
       missionTabTheme = name; renderMissions()
     })
   })
@@ -3798,7 +3984,7 @@ function renderMissions() {
   $('gu-mission-grid').querySelectorAll('[data-mission]').forEach(card => {
     card.addEventListener('click', () => {
       const i = +card.dataset.mission
-      if (!missionUnlocked(missionTabTheme, i)) { toast('Complete the previous mission to unlock this one'); return }
+      if (!missionUnlocked(missionTabTheme, i)) { SFX.play('locked'); toast('Complete the previous mission to unlock this one'); return }
       startMission(missionTabTheme, i)
     })
   })
@@ -3835,7 +4021,7 @@ function renderGarage() {
   $('gu-paint-swatches').innerHTML = PAINTS.map(c =>
     `<button class="gu-sw ${save.paint === c ? 'on' : ''}" data-paint="${c}" style="background:${c}" title="Paint"></button>`).join('')
   $('gu-paint-swatches').querySelectorAll('[data-paint]').forEach(sw =>
-    sw.addEventListener('click', () => applyPaint(sw.dataset.paint)))
+    sw.addEventListener('click', () => { applyPaint(sw.dataset.paint); SFX.play('select') }))
   const totalLv = Object.values(save.upgrades).reduce((a, b) => a + b, 0)
   $('gu-car-level').textContent = 1 + Math.floor(totalLv / 4)
   $('gu-garage-stars').innerHTML = starsHtml(Math.min(3, Math.floor(totalStars() / 8)))
@@ -3855,9 +4041,9 @@ function renderGarage() {
       const key = btn.dataset.upgrade, lv = save.upgrades[key]
       if (lv >= 5) return
       const price = UPGRADES[key].prices[lv]
-      if (save.coins < price) { toast('Not enough coins — complete missions to earn more'); return }
+      if (save.coins < price) { SFX.play('locked'); toast('Not enough coins — complete missions to earn more'); return }
       save.coins -= price; save.upgrades[key]++
-      persistSave(); applyUpgrades(); renderGarage(); refreshBalances()
+      persistSave(); applyUpgrades(); renderGarage(); refreshBalances(); SFX.play('coin')
       toast(`${UPGRADES[key].name} upgraded to Lv.${save.upgrades[key] + 1}`)
     })
   })
@@ -3874,12 +4060,23 @@ function closeSettings() {
   panelEl.classList.add('hidden')
   save.settings = {
     car: { steer: carSettings.steer, jumpForce: carSettings.jumpForce, flipForce: carSettings.flipForce },
-    camera: { ...cameraSettings }, shadows: shadowSettings.enabled,
+    camera: { ...cameraSettings }, shadows: shadowSettings.enabled, sound: save.settings.sound,
   }
   persistSave()
 }
 closeBtn.addEventListener('click', closeSettings)
 {
+  const soundRow = document.createElement('div')
+  soundRow.style.cssText = 'padding:12px;border-top:1px solid rgba(255,255,255,0.07);font-family:Inter,sans-serif;color:#dbe7f3'
+  soundRow.innerHTML = '<div style="font-weight:800;margin-bottom:10px">Sound effects</div>' +
+    '<label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700">Volume ' +
+    '<input id="gu-sound-volume" type="range" min="0" max="100" step="1" style="flex:1;accent-color:#f2ab3d"></label>' +
+    '<button id="gu-sound-mute" style="width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid rgba(242,171,61,.55);background:rgba(227,154,46,.16);color:#f5cf6b;font-weight:800;cursor:pointer;font-family:Inter,sans-serif"></button>'
+  scrollEl.appendChild(soundRow)
+  soundRow.querySelector('#gu-sound-volume').addEventListener('input', (e) => SFX.setVolume(Number(e.target.value) / 100))
+  soundRow.querySelector('#gu-sound-volume').addEventListener('change', () => SFX.play('select'))
+  soundRow.querySelector('#gu-sound-mute').addEventListener('click', () => SFX.toggleMute())
+  SFX.syncButtons()
   const resetRow = document.createElement('div')
   resetRow.style.cssText = 'padding:12px;border-top:1px solid rgba(255,255,255,0.07)'
   resetRow.innerHTML = '<button id="gu-reset-progress" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(220,90,90,.5);background:rgba(160,50,50,.18);color:#f0b0b0;font-weight:700;cursor:pointer;font-family:Inter,sans-serif">Reset all progress</button>'
@@ -3889,7 +4086,7 @@ closeBtn.addEventListener('click', closeSettings)
     save = defaultSave(); persistSave()
     selectedTheme = 'green'; missionTabTheme = 'green'
     applyTheme('green'); applyPaint(save.paint); applyUpgrades()
-    renderMissions(); renderGarage(); refreshBalances(); goHome()
+    renderMissions(); renderGarage(); refreshBalances(); SFX.syncButtons(); goHome()
     toast('Progress reset')
   })
   const s = save.settings || {}
@@ -3905,6 +4102,7 @@ let boostStamina = 100
 let destroyedThisRun = 0
 const _origDestroyObject = destroyObject
 destroyObject = function (handle, impactVel) {
+  SFX.play('smash', { power: Math.hypot(impactVel?.x || 0, impactVel?.y || 0, impactVel?.z || 0) })
   destroyedThisRun++
   if (run) run.smashed++
   _origDestroyObject(handle, impactVel)
@@ -4026,6 +4224,8 @@ function beginRun() {
     }
     if (m && m.type === 'destruction') spawnMissionCrates(m)
     gameState = 'countdown'
+    run.lastCount = 4
+    SFX.engineStart()
     showScreen('hud')
     $('gu-count-mission').textContent = m ? `Mission ${m.idx + 1} · ${m.name}` : 'Free Drive'
     $('gu-count-objective').textContent = objectiveText(m) + (m ? ` · ${m.km.toFixed(1)} km` : '')
@@ -4156,6 +4356,7 @@ function finishMission() {
   if (stars === 3 && prevStars < 3) save.gems += 2
   persistSave()
   gameState = 'result'
+  SFX.engineStop(); SFX.play('fanfare')
   $('gu-countdown').classList.remove('on')
   showScreen('result')
   $('gu-result-stars').innerHTML = starsHtml(stars, true)
@@ -4168,10 +4369,11 @@ function finishMission() {
   $('gu-result-next-label').textContent = m.idx < 7 ? `Next: ${MISSION_NAMES[m.theme][m.idx + 1]}` : 'Back to Missions'
   refreshBalances()
   const newly = THEME_ORDER.filter(t => t !== 'green' && totalStars() >= THEME_UNLOCK_STARS[t] && prevStars === 0)
-  if (newly.length) setTimeout(() => toast(`${MAP_THEMES[newly[0]].label} map unlocked!`, 4500), 600)
+  if (newly.length) setTimeout(() => { SFX.play('unlock'); toast(`${MAP_THEMES[newly[0]].label} map unlocked!`, 4500) }, 600)
   clearMissionObjects()
 }
 function goHome() {
+  SFX.engineStop()
   fadeThrough(() => {
     clearMissionObjects()
     activeMission = null; run = null
@@ -4184,6 +4386,7 @@ function goHome() {
 function pauseGame() {
   if (gameState !== 'driving') return
   gameState = 'paused'
+  SFX.engineStop(); SFX.play('pause')
   showScreen('pause')
   const m = activeMission
   $('gu-pause-mission').textContent = m ? `Mission ${m.idx + 1} · ${m.name}` : 'Free Drive'
@@ -4194,6 +4397,7 @@ function pauseGame() {
 function resumeGame() {
   if (gameState !== 'paused') return
   gameState = 'driving'
+  SFX.engineStart(); SFX.play('resume')
   showScreen('hud')
 }
 
@@ -4299,7 +4503,10 @@ function gameFrameGate() {
   if (gameState === 'countdown' && run) {
     run.countdown = (run.countdownEnd - performance.now()) / 1000
     const n = Math.ceil(run.countdown)
-    $('gu-count-num').textContent = run.countdown > 0.25 ? String(Math.min(3, Math.max(1, n))) : 'GO!'
+    const shown = run.countdown > 0.25 ? Math.min(3, Math.max(1, n)) : 0
+    if (shown !== run.lastCount) { run.lastCount = shown; SFX.play(shown === 0 ? 'go' : 'count') }
+    SFX.engineUpdate(0, shown === 0 ? 1 : 0.35, false)
+    $('gu-count-num').textContent = shown === 0 ? 'GO!' : String(shown)
     menuCamera()
     updateHud(0, false)
     if (run.countdown <= 0) {
@@ -4326,6 +4533,7 @@ function gameDrivingTick(speed, boosting, groundSpeed) {
     // crash damage (delivery) + armor compensation
     const drop = prevGroundSpeed - groundSpeed
     if (drop > 6 && prevGroundSpeed > 8) {
+      SFX.play('crash')
       run.damage = Math.min(100, run.damage + drop * 1.6 * (1 - save.upgrades.armor * 0.13))
       if (save.upgrades.armor > 0) {
         const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(chassisQuat)
@@ -4339,6 +4547,7 @@ function gameDrivingTick(speed, boosting, groundSpeed) {
     if (target) {
       const dist = Math.hypot(target.x - chassisPos.x, target.z - chassisPos.z)
       if (dist < 10) {
+        SFX.play('gate')
         run.gate++
         if (run.gate >= totalGates()) {
           if (objectiveMet()) { finishMission(); return }
@@ -4354,7 +4563,7 @@ function gameDrivingTick(speed, boosting, groundSpeed) {
     if (run.treasures.length) {
       for (const t of run.treasures) {
         if (!t.got && Math.hypot(t.x - chassisPos.x, t.z - chassisPos.z) < 4.2) {
-          t.got = true; run.treasureGot++
+          t.got = true; run.treasureGot++; SFX.play('treasure')
           toast(`Treasure ${run.treasureGot}/${activeMission.treasure} ◆`, 1500)
         }
       }
@@ -4415,7 +4624,7 @@ if (hudEl) hudEl.style.display = 'none'
 /* test hooks (headless verification / screenshots) */
 window.__game = {
   get state() { return gameState }, get save() { return save }, get run() { return run },
-  get mission() { return activeMission }, startMission, startFreeDrive, goHome, pauseGame, resumeGame,
+  get mission() { return activeMission }, startMission, startFreeDrive, goHome, pauseGame, resumeGame, sfx: SFX,
   applyTheme, finishMission, calcStars, missionDef, totalStars, themeUnlocked,
   passGate() { if (run) { const t = nextGateTarget(); if (t) { chassisBody.setTranslation({ x: t.x, y: getTerrainHeight(t.x, t.z) + 1.6, z: t.z }, true) } } },
   collectAllTreasure() { if (run) for (const t of run.treasures) if (!t.got) { t.got = true; run.treasureGot++ } },
@@ -4434,7 +4643,7 @@ async function animate() {
   const jumpPressed = spaceDown && !prevSpace
   prevSpace = spaceDown
   const boosting = (!!keys.ShiftLeft || !!keys.ShiftRight) && gameBoostAvailable()
-  if (keys.KeyR) { resetCar(); keys.KeyR = false }
+  if (keys.KeyR) { resetCar(); keys.KeyR = false; SFX.play('select') }
 
   const vel = chassisBody.linvel()
   const fwd = tmpV.set(1, 0, 0).applyQuaternion(chassisQuat)
@@ -4456,7 +4665,7 @@ async function animate() {
     chassisBody.applyImpulse({ x: 0, y: carSettings.flipForce * mass, z: 0 }, true)
     const torque = tmpV.set(1, 0, 0).applyQuaternion(chassisQuat).multiplyScalar(carSettings.flipForce * 0.66 * mass)
     chassisBody.applyTorqueImpulse({ x: torque.x, y: torque.y, z: torque.z }, true)
-    jumpState = 'cooldown'; jumpTimer = 0
+    jumpState = 'cooldown'; jumpTimer = 0; SFX.play('jump')
   }
 
   let wheelsOnGround = 0
@@ -4471,6 +4680,7 @@ async function animate() {
       const up = tmpV.set(0, 1, 0).applyQuaternion(chassisQuat)
       const mass = chassisBody.mass()
       chassisBody.applyImpulse({ x: up.x * carSettings.jumpForce * mass, y: up.y * carSettings.jumpForce * mass, z: up.z * carSettings.jumpForce * mass }, true)
+      SFX.play('jump')
       jumpState = 'cooldown'; jumpTimer = 0
     }
   }
@@ -4598,6 +4808,14 @@ async function animate() {
 
   if (chassisPos.y < -30) resetCar()
 
+  if (wheelsOnGround === 0 && vel.y < -1) sfxWasAirborne = true
+  if (sfxWasAirborne && wheelsOnGround >= 2) { SFX.play('land'); sfxWasAirborne = false }
+  sfxPrevVy = vel.y
+  if (boosting && !sfxPrevBoosting && groundSpeed > 1) SFX.play('boost')
+  sfxPrevBoosting = boosting
+  if (steer !== 0 && groundSpeed > 9 && wheelsOnGround >= 2) SFX.play('skid')
+  if (inWater && groundSpeed > 2) SFX.play('splash')
+  SFX.engineUpdate(groundSpeed, accel, boosting)
   gameDrivingTick(speed, boosting, groundSpeed)
   renderer.render(scene, camera)
   stats.update()
