@@ -706,41 +706,245 @@ function loadModelFromUploaded(name) {
   })
 }
 
+// Procedural mustard-orange off-road SUV (Jimny-style) matching the original
+// car, built directly in chassis space: forward +X, up +Y, sides +/-Z.
+// Wheel centers are at x=+/-1.0, y~-0.5, z=+/-0.8 with radius 0.45.
 function createFallbackChassis() {
   const group = new THREE.Group()
-  const bodyGeo = new THREE.BoxGeometry(2.4, 0.5, 1.2)
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#cc3333', roughness: 0.4, metalness: 0.3 })
-  const body = new THREE.Mesh(bodyGeo, bodyMat); body.position.y = 0.05; body.castShadow = true; group.add(body)
-  const cabGeo = new THREE.BoxGeometry(1.2, 0.45, 1.0)
-  const cabMat = new THREE.MeshStandardMaterial({ color: '#882222', roughness: 0.3, metalness: 0.2 })
-  const cab = new THREE.Mesh(cabGeo, cabMat); cab.position.set(0.1, 0.5, 0); cab.castShadow = true; group.add(cab)
-  const windGeo = new THREE.BoxGeometry(0.05, 0.35, 0.85)
-  const windMat = new THREE.MeshStandardMaterial({ color: '#88ccff', roughness: 0.1, metalness: 0.5, transparent: true, opacity: 0.6 })
-  const wind = new THREE.Mesh(windGeo, windMat); wind.position.set(0.62, 0.45, 0); group.add(wind)
-  const bumpGeo = new THREE.BoxGeometry(0.15, 0.25, 1.15)
-  const bumpMat = new THREE.MeshStandardMaterial({ color: '#333333', roughness: 0.7 })
-  const fb = new THREE.Mesh(bumpGeo, bumpMat); fb.position.set(1.25, -0.1, 0); fb.castShadow = true; group.add(fb)
-  const rb = new THREE.Mesh(bumpGeo, bumpMat); rb.position.set(-1.25, -0.1, 0); rb.castShadow = true; group.add(rb)
+  const M = (color, roughness = 0.7, metalness = 0.05) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  const orange = M('#e39a2e', 0.55, 0.08)
+  const orangeDark = M('#c9821f', 0.6, 0.08)
+  const slate = M('#3c4a52', 0.8)
+  const slateDark = M('#333e45', 0.85)
+  const charcoal = M('#26292c', 0.9)
+  const glassFront = M('#bfe3e8', 0.18, 0.25)
+  const glassDark = M('#4e6e72', 0.22, 0.25)
+  const interior = M('#5a2e2e', 0.85)
+  const cream = M('#f3e5bd', 0.35, 0.1)
+  const offWhite = M('#eef0ea', 0.5)
+  const red = M('#c22e2e', 0.4, 0.1)
+  const brickRed = M('#a84a4a', 0.65)
+  const brickDark = M('#8c3b3b', 0.7)
+  const mirrorGlass = M('#c9d4d8', 0.15, 0.4)
+  const seam = M('#a86a18', 0.7)
+
+  function add(mesh, x = 0, y = 0, z = 0, rz = 0) {
+    mesh.position.set(x, y, z)
+    if (rz) mesh.rotation.z = rz
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  }
+  const box = (w, h, d, mat, x, y, z, rz = 0) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z, rz)
+  function cylX(r, len, mat, x, y, z, seg = 20) {
+    const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2)
+    return add(new THREE.Mesh(g, mat), x, y, z)
+  }
+  function cylZ(r, len, mat, x, y, z, seg = 16) {
+    const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateX(Math.PI / 2)
+    return add(new THREE.Mesh(g, mat), x, y, z)
+  }
+
+  // ---- Main body: extruded side profile with wheel-arch cutouts ----
+  const s = new THREE.Shape()
+  s.moveTo(-1.40, -0.20)
+  s.lineTo(-1.41, 0.78)                       // near-vertical tailgate
+  s.quadraticCurveTo(-1.41, 0.90, -1.26, 0.90)
+  s.lineTo(0.16, 0.90)                        // flat roof
+  s.lineTo(0.50, 0.36)                        // raked windshield pillar line
+  s.lineTo(1.24, 0.31)                        // long flat hood
+  s.quadraticCurveTo(1.36, 0.30, 1.36, 0.18)
+  s.lineTo(1.36, -0.20)                       // front face
+  const archA = Math.atan2(0.30, 0.412)       // arch r=0.51, center y=-0.50
+  s.lineTo(1.412, -0.20)
+  s.absarc(1.0, -0.50, 0.51, archA, Math.PI - archA, false)
+  s.lineTo(-0.588, -0.20)
+  s.absarc(-1.0, -0.50, 0.51, archA, Math.PI - archA, false)
+  s.lineTo(-1.40, -0.20)
+  const bodyGeo = new THREE.ExtrudeGeometry(s, {
+    depth: 1.40, bevelEnabled: true, bevelThickness: 0.035,
+    bevelSize: 0.035, bevelSegments: 2, curveSegments: 24,
+  })
+  add(new THREE.Mesh(bodyGeo, orange), 0, 0, -0.70)
+
+  // Underbody + rocker/sill strip between the arches
+  box(2.30, 0.14, 1.22, charcoal, 0, -0.34, 0)
+  box(1.06, 0.20, 1.52, slate, 0, -0.28, 0)
+
+  // Dark inner arch discs + chunky slate fender flares
+  for (const sx of [1, -1]) for (const sz of [1, -1]) {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.52, 28),
+      new THREE.MeshStandardMaterial({ color: '#1c2126', roughness: 0.95, side: THREE.DoubleSide }))
+    add(disc, sx * 1.0, -0.50, sz * 0.66)
+    const flare = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.095, 12, 28, Math.PI), slate)
+    add(flare, sx * 1.0, -0.50, sz * 0.79)
+    // flare lower ends blending toward the sill
+    box(0.16, 0.34, 0.14, slate, sx * 1.0 - sx * 0.54, -0.42, sz * 0.79)
+  }
+
+  // ---- Glass ----
+  // Windshield (pale icy cyan) laid on the raked front slope
+  const wsAngle = Math.atan2(0.54, -0.34)
+  box(0.60, 0.03, 1.22, glassFront, 0.365, 0.65, 0, wsAngle)
+  // Windshield wipers at its base
+  for (const sz of [1, -1]) box(0.30, 0.015, 0.035, charcoal, 0.50, 0.42, sz * 0.30, wsAngle)
+  // Rear window (dark teal, dark frame, single wiper)
+  box(0.04, 0.50, 1.20, slateDark, -1.425, 0.62, 0)
+  box(0.045, 0.42, 1.10, glassDark, -1.43, 0.62, 0)
+  const rw = box(0.02, 0.34, 0.03, charcoal, -1.46, 0.55, 0.12); rw.rotation.x = 0.5
+  // Side windows: large front (maroon interior) + trapezoidal rear-quarter (dark teal)
+  function sideWindow(points, mat, sz) {
+    const sh = new THREE.Shape()
+    sh.moveTo(points[0][0], points[0][1])
+    for (let i = 1; i < points.length; i++) sh.lineTo(points[i][0], points[i][1])
+    sh.closePath()
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh),
+      new THREE.MeshStandardMaterial({ color: mat.color, roughness: 0.25, metalness: 0.2, side: THREE.DoubleSide }))
+    m.castShadow = false
+    return add(m, 0, 0, sz * 0.742)
+  }
+  for (const sz of [1, -1]) {
+    sideWindow([[0.38, 0.40], [0.15, 0.82], [-0.30, 0.82], [-0.30, 0.40]], interior, sz)
+    sideWindow([[-0.44, 0.40], [-0.44, 0.82], [-1.00, 0.82], [-1.12, 0.40]], glassDark, sz)
+    // door seams, handle, side indicator
+    box(0.015, 0.56, 0.012, seam, 0.41, 0.08, sz * 0.74)
+    box(0.015, 0.56, 0.012, seam, -0.34, 0.08, sz * 0.74)
+    box(0.17, 0.04, 0.03, slateDark, -0.20, 0.29, sz * 0.75)
+    box(0.07, 0.045, 0.02, M('#e08a2e', 0.4), 0.52, 0.22, sz * 0.745)
+    // mirrors: stalk + dark paddle housing + light glass facing rear
+    box(0.05, 0.05, 0.16, slateDark, 0.42, 0.50, sz * 0.80)
+    box(0.06, 0.27, 0.17, slate, 0.42, 0.60, sz * 0.90)
+    box(0.02, 0.22, 0.13, mirrorGlass, 0.385, 0.60, sz * 0.90)
+  }
+
+  // ---- Hood details ----
+  const hoodAngle = Math.atan2(-0.05, 0.74)
+  for (const sz of [1, -1]) {
+    box(0.62, 0.025, 0.08, orangeDark, 0.87, 0.345, sz * 0.32, hoodAngle) // raised ridge
+    box(0.12, 0.02, 0.16, slateDark, 0.58, 0.365, sz * 0.50, hoodAngle)  // vent
+  }
+
+  // ---- Front: grille panel, headlights, bumper, bull bar, aux + fog lamps ----
+  box(0.07, 0.44, 1.36, slateDark, 1.40, 0.0, 0)
+  for (let i = -2; i <= 2; i++) box(0.03, 0.30, 0.05, slate, 1.445, -0.02, i * 0.13)
+  for (const sz of [1, -1]) {
+    box(0.06, 0.17, 0.32, cream, 1.43, 0.13, sz * 0.53)          // headlight
+    box(0.06, 0.05, 0.32, M('#e08a2e', 0.4), 1.43, 0.005, sz * 0.53) // indicator strip
+  }
+  box(0.24, 0.28, 1.54, slate, 1.44, -0.30, 0)                   // front bumper
+  box(0.30, 0.05, 0.80, M('#8b959c', 0.5, 0.4), 1.46, -0.46, 0)  // skid plate
+  for (const sz of [1, -1]) {
+    box(0.07, 0.46, 0.07, slateDark, 1.57, -0.12, sz * 0.36)     // bull-bar uprights
+    cylX(0.055, 0.06, slateDark, 1.57, -0.34, sz * 0.60)         // fog lamp housing
+    cylX(0.045, 0.07, offWhite, 1.58, -0.34, sz * 0.60)          // fog lamp lens
+  }
+  cylZ(0.045, 0.79, slateDark, 1.57, 0.10, 0)                    // bull-bar top bar
+  for (const sz of [1, -1]) {                                    // big round aux lamps
+    cylX(0.115, 0.10, slateDark, 1.54, -0.02, sz * 0.19)
+    cylX(0.095, 0.11, cream, 1.55, -0.02, sz * 0.19)
+  }
+
+  // ---- Rear: bumper, plate, reflectors, taillights, tailgate handle ----
+  box(0.22, 0.30, 1.52, charcoal, -1.46, -0.28, 0)
+  box(0.03, 0.17, 0.46, offWhite, -1.58, -0.25, 0)
+  for (const sz of [1, -1]) {
+    box(0.03, 0.09, 0.12, M('#c8ced2', 0.5), -1.58, -0.30, sz * 0.62) // reflector
+    box(0.07, 0.36, 0.15, red, -1.42, 0.06, sz * 0.65)                // taillight
+    box(0.20, 0.32, 0.04, red, -1.34, 0.06, sz * 0.735)               // side wrap
+    box(0.05, 0.30, 0.16, charcoal, -1.52, -0.62, sz * 0.80)          // mud flap
+  }
+  box(0.05, 0.07, 0.72, slateDark, -1.44, 0.34, 0)               // tailgate handle strip
+  cylX(0.045, 0.22, M('#6a7278', 0.45, 0.6), -1.50, -0.48, -0.45) // exhaust
+
+  // ---- Roof rack, brick-red cargo box, spotlights ----
+  box(1.56, 0.035, 1.26, charcoal, -0.22, 0.945, 0)              // rack floor
+  for (const sz of [1, -1]) {
+    box(1.56, 0.06, 0.06, charcoal, -0.22, 0.99, sz * 0.61)      // side rails
+    box(0.06, 0.16, 0.06, charcoal, 0.48, 0.93, sz * 0.58)       // front rack legs
+  }
+  box(0.06, 0.06, 1.28, charcoal, 0.54, 0.99, 0)                 // front rail
+  box(0.06, 0.06, 1.28, charcoal, -0.98, 0.99, 0)                // rear rail
+  const rb = new THREE.Shape()                                   // cargo box, rounded profile
+  const rx0 = -0.95, rx1 = 0.40, ry0 = 0.98, ry1 = 1.22, rr = 0.09
+  rb.moveTo(rx0 + rr, ry0); rb.lineTo(rx1 - rr, ry0)
+  rb.quadraticCurveTo(rx1, ry0, rx1, ry0 + rr); rb.lineTo(rx1, ry1 - rr)
+  rb.quadraticCurveTo(rx1, ry1, rx1 - rr, ry1); rb.lineTo(rx0 + rr, ry1)
+  rb.quadraticCurveTo(rx0, ry1, rx0, ry1 - rr); rb.lineTo(rx0, ry0 + rr)
+  rb.quadraticCurveTo(rx0, ry0, rx0 + rr, ry0)
+  const boxGeo = new THREE.ExtrudeGeometry(rb, {
+    depth: 0.96, bevelEnabled: true, bevelThickness: 0.05,
+    bevelSize: 0.05, bevelSegments: 2, curveSegments: 12,
+  })
+  add(new THREE.Mesh(boxGeo, brickRed), 0, 0, -0.48)
+  box(1.38, 0.028, 1.09, brickDark, -0.275, 1.10, 0)             // lid seam
+  box(0.36, 0.10, 0.44, M('#3a3f44', 0.8), -0.66, 1.30, 0)       // small block on top rear
+  for (const lz of [-0.45, -0.15, 0.15, 0.45]) {                 // four roof spotlights
+    cylX(0.088, 0.11, charcoal, 0.56, 1.02, lz)
+    cylX(0.070, 0.12, M('#c4d2da', 0.3, 0.2), 0.57, 1.02, lz)
+  }
+
   return { scene: group }
 }
 
 function createFallbackTire() {
+  // Axle along Z, radius 0.45, width ~0.34; spins about Z, steers about Y.
   const group = new THREE.Group()
-  const tireGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16); tireGeo.rotateX(Math.PI / 2)
-  const tire = new THREE.Mesh(tireGeo, new THREE.MeshStandardMaterial({ color: '#222222', roughness: 0.9 }))
-  tire.castShadow = true; group.add(tire)
-  const hubGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.11, 8); hubGeo.rotateX(Math.PI / 2)
-  group.add(new THREE.Mesh(hubGeo, new THREE.MeshStandardMaterial({ color: '#888888', roughness: 0.3, metalness: 0.6 })))
+  const rubber = new THREE.MeshStandardMaterial({ color: '#2e2a28', roughness: 0.95 })
+  const lugMat = new THREE.MeshStandardMaterial({ color: '#38322f', roughness: 0.95 })
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#3a3a3a', roughness: 0.6, metalness: 0.35 })
+  const hubMat = new THREE.MeshStandardMaterial({ color: '#6e6257', roughness: 0.55, metalness: 0.3 })
+  function add(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh }
+
+  const carcass = new THREE.CylinderGeometry(0.425, 0.425, 0.30, 28); carcass.rotateX(Math.PI / 2)
+  add(new THREE.Mesh(carcass, rubber))
+  for (const sz of [1, -1]) { // rounded sidewall shoulders
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.345, 0.085, 12, 28), rubber)
+    ring.position.z = sz * 0.085
+    add(ring)
+  }
+  // Chunky all-terrain tread lugs, slight alternating chevron
+  const lugGeo = new THREE.BoxGeometry(0.075, 0.17, 0.20)
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2
+    for (const sz of [1, -1]) {
+      const lug = new THREE.Mesh(lugGeo, lugMat)
+      lug.position.set(Math.cos(a) * 0.435, Math.sin(a) * 0.435, sz * 0.085)
+      lug.rotation.z = a
+      lug.rotation.y = sz * 0.22
+      add(lug)
+    }
+  }
+  // Plain dark steel rim + lighter hub + lug nuts, both faces
+  const rim = new THREE.CylinderGeometry(0.235, 0.235, 0.32, 24); rim.rotateX(Math.PI / 2)
+  add(new THREE.Mesh(rim, rimMat))
+  const hub = new THREE.CylinderGeometry(0.095, 0.095, 0.36, 16); hub.rotateX(Math.PI / 2)
+  add(new THREE.Mesh(hub, hubMat))
+  const nutGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.035, 6); nutGeo.rotateX(Math.PI / 2)
+  for (const sz of [1, -1]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.02, 8, 24), hubMat)
+    ring.position.z = sz * 0.16
+    add(ring)
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      const nut = new THREE.Mesh(nutGeo, hubMat)
+      nut.position.set(Math.cos(a) * 0.145, Math.sin(a) * 0.145, sz * 0.17)
+      add(nut)
+    }
+  }
   return { scene: group }
 }
 
 let chassisGltf, tireGltf
+let usingFallbackChassis = false, usingFallbackTire = false
 try {
   [chassisGltf, tireGltf] = await Promise.all([loadModelFromUploaded('chassis.glb'), loadModelFromUploaded('tire.glb')])
 } catch (e) {
   console.warn('Models not found, using procedural fallbacks:', e.message)
-  chassisGltf = chassisGltf || createFallbackChassis()
-  tireGltf = tireGltf || createFallbackTire()
+  if (!chassisGltf) { chassisGltf = createFallbackChassis(); usingFallbackChassis = true }
+  if (!tireGltf) { tireGltf = createFallbackTire(); usingFallbackTire = true }
 }
 setLoading('Models loaded', 75)
 
@@ -761,8 +965,11 @@ chassisDebugBox.visible = false
 chassisGroup.add(chassisDebugBox)
 
 const chassisModel = chassisGltf.scene
-chassisModel.rotation.y = Math.PI / 2
-chassisModel.scale.setScalar(3.3)
+if (!usingFallbackChassis) {
+  // GLB model transform; the procedural car is already built in chassis space
+  chassisModel.rotation.y = Math.PI / 2
+  chassisModel.scale.setScalar(3.3)
+}
 chassisModel.traverse((c) => {
   if (c.isMesh) {
     c.castShadow = true
@@ -815,8 +1022,10 @@ for (let i = 0; i < 4; i++) {
       }
     }
   })
-  tm.rotation.y = (i % 2 === 0) ? -Math.PI / 2 : Math.PI / 2
-  tm.scale.setScalar(3)
+  if (!usingFallbackTire) {
+    tm.rotation.y = (i % 2 === 0) ? -Math.PI / 2 : Math.PI / 2
+    tm.scale.setScalar(3)
+  }
   tc.add(tm); scene.add(tc); wheelMeshes.push(tc)
 }
 
