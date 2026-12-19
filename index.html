@@ -250,6 +250,33 @@
     <div class="panel-scroll" id="panel-scroll"></div>
   </div>
 
+  <script>
+window.showWebGPUUnavailable = function () {
+  const loaderEl = document.getElementById('loader')
+  if (!loaderEl) return
+  loaderEl.style.opacity = '1'
+  loaderEl.innerHTML = `
+    <div style="
+      max-width: 520px; margin: 24px; padding: 32px;
+      background: #1e293b; border: 1px solid rgba(227, 154, 46, 0.65);
+      border-radius: 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+      text-align: center; line-height: 1.6;
+    ">
+      <div style="font-size: 24px; font-weight: 700; color: #e39a2e; margin-bottom: 14px;">
+        WebGPU is not available
+      </div>
+      <div style="font-size: 15px; color: rgba(255, 255, 255, 0.86);">
+        Terrain Vehicle needs WebGPU to run, but this browser or device could not provide it.
+      </div>
+      <div style="font-size: 14px; color: rgba(255, 255, 255, 0.68); margin-top: 14px;">
+        Please update your browser and try the latest Chrome, Edge, Firefox on Windows, or Safari 26.
+        If you already use one of these, turn on graphics acceleration in the browser settings, then reload this page.
+      </div>
+    </div>`
+}
+if (!navigator.gpu) window.showWebGPUUnavailable()
+</script>
+
   <script type="module">
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three/webgpu'
@@ -416,12 +443,23 @@ function setLoading(text, pct) {
   if (loaderBar) loaderBar.style.width = pct + '%'
 }
 
+let webGPUAdapter = null
+try {
+  webGPUAdapter = navigator.gpu ? await navigator.gpu.requestAdapter() : null
+} catch (error) {
+  console.warn('WebGPU adapter request failed:', error)
+}
+if (!webGPUAdapter) {
+  window.showWebGPUUnavailable()
+  throw new Error('WebGPU is not available in this browser or device.')
+}
+
 setLoading('Initializing physics…', 10)
 await RAPIER.init()
 setLoading('Physics ready', 25)
 
 const GROUND_SIZE = 400
-const GROUND_SEGMENTS = 200
+const GROUND_SEGMENTS = 160
 const GROUND_Y_OFFSET = -0.15
 const HF_SIZE = 600
 const HF_RES = 200
@@ -432,11 +470,11 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color('#c8d8e8')
 scene.fog = new THREE.Fog('#c8d8e8', 60, 220)
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500)
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 340)
 camera.position.set(-8, 5, 0)
 
 const renderer = new THREE.WebGPURenderer({ antialias: true })
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
 renderer.setSize(innerWidth, innerHeight)
 renderer.toneMapping = THREE.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.22
@@ -574,13 +612,13 @@ scene.add(shadowRedFill)
 const dirLight = new THREE.DirectionalLight(activeTheme.sun, activeTheme.sunIntensity)
 dirLight.position.set(10, 20, 10)
 dirLight.castShadow = true
-dirLight.shadow.mapSize.set(2048, 2048)
+dirLight.shadow.mapSize.set(1024, 1024)
 dirLight.shadow.camera.near = 0.5
 dirLight.shadow.camera.far = 100
-dirLight.shadow.camera.left = -60
-dirLight.shadow.camera.right = 60
-dirLight.shadow.camera.top = 60
-dirLight.shadow.camera.bottom = -60
+dirLight.shadow.camera.left = -50
+dirLight.shadow.camera.right = 50
+dirLight.shadow.camera.top = 50
+dirLight.shadow.camera.bottom = -50
 dirLight.shadow.bias = -0.001
 dirLight.shadow.normalBias = 0.03
 dirLight.shadow.radius = 4
@@ -617,9 +655,8 @@ groundMat.colorNode = Fn(() => {
   // so the ground reads as real soil/sand/snow/grass at every distance.
   const macroN = mx_noise_float(vec3(wx.mul(0.018).add(11.7), float(0), wz.mul(0.018).sub(5.3))).mul(0.5).add(0.5)
   const n = mx_noise_float(vec3(wx.mul(0.15), float(0), wz.mul(0.15))).mul(0.5).add(0.5)
-  const mottleN = mx_noise_float(vec3(wx.mul(0.55).sub(8.4), float(0), wz.mul(0.55).add(3.9))).mul(0.5).add(0.5)
-  const detailN = macroN.mul(0.4).add(n.mul(0.3)).add(mottleN.mul(0.3))
-  const tn = mx_noise_float(vec3(wx.mul(0.05), float(0), wz.mul(0.05))).mul(transitionWidth).mul(0.7)
+  const detailN = macroN.mul(0.55).add(n.mul(0.45))
+  const tn = macroN.sub(0.5).mul(transitionWidth).mul(1.4)
   const adjustedH = h.add(tn)
   const halfTW = transitionWidth.mul(0.5)
   const sandT = smoothstep(sandEnd.sub(halfTW), sandEnd.add(halfTW), adjustedH)
@@ -666,8 +703,7 @@ groundMat.colorNode = Fn(() => {
 
   // Fine grain, kept subtle so it textures without sparkling
   const grain = mx_noise_float(vec3(wx.mul(2.4), float(0), wz.mul(2.4))).mul(0.5).add(0.5)
-  const grainFine = mx_noise_float(vec3(wx.mul(7.0).add(3.1), float(0), wz.mul(7.0))).mul(0.5).add(0.5)
-  const grainMul = grain.mul(0.14).add(grainFine.mul(0.06)).add(0.87)
+  const grainMul = grain.mul(0.18).add(0.91)
   surfaceColor = surfaceColor.mul(grainMul)
 
   // Wet shore: ground near the waterline darkens like damp sand/soil
@@ -683,20 +719,13 @@ groundMat.colorNode = Fn(() => {
   // sand grain / soil clumps / snow crust / grass texture catch light up
   // close. Fades with camera distance so far ground never shimmers.
   const camDist = positionWorld.sub(cameraPosition).length()
-  const bumpFade = float(1).sub(smoothstep(float(22), float(85), camDist))
-  const bumpFadeFine = float(1).sub(smoothstep(float(7), float(34), camDist))
-  const b0 = mx_noise_float(vec3(wx.mul(1.9), float(0), wz.mul(1.9)))
-  const bx = mx_noise_float(vec3(wx.add(0.16).mul(1.9), float(0), wz.mul(1.9)))
-  const bz = mx_noise_float(vec3(wx.mul(1.9), float(0), wz.add(0.16).mul(1.9)))
-  const c0 = mx_noise_float(vec3(wx.mul(0.85).add(4.4), float(0), wz.mul(0.85).sub(2.8)))
-  const cx = mx_noise_float(vec3(wx.add(0.3).mul(0.85).add(4.4), float(0), wz.mul(0.85).sub(2.8)))
-  const cz = mx_noise_float(vec3(wx.mul(0.85).add(4.4), float(0), wz.add(0.3).mul(0.85).sub(2.8)))
+  const bumpFade = float(1).sub(smoothstep(float(10), float(60), camDist))
+  const b0 = grain.mul(2).sub(1)
+  const bx = mx_noise_float(vec3(wx.add(0.16).mul(2.4), float(0), wz.mul(2.4)))
+  const bz = mx_noise_float(vec3(wx.mul(2.4), float(0), wz.add(0.16).mul(2.4)))
   // Sun azimuth 320° -> horizontal light dir approx (-0.64, 0.77)
   const bumpLight = bx.sub(b0).mul(0.64).sub(bz.sub(b0).mul(0.77))
-  const clumpLight = cx.sub(c0).mul(0.64).sub(cz.sub(c0).mul(0.77))
-  const bumpMul = float(1)
-    .add(bumpLight.mul(bumpAmount).mul(bumpFadeFine).mul(0.55))
-    .add(clumpLight.mul(bumpAmount).mul(bumpFade).mul(0.4))
+  const bumpMul = float(1).add(bumpLight.mul(bumpAmount).mul(bumpFade).mul(0.7))
   surfaceColor = surfaceColor.mul(bumpMul)
 
   // Sandy lake bed under the water instead of a flat dark tint
@@ -705,16 +734,6 @@ groundMat.colorNode = Fn(() => {
   return mix(surfaceColor, lakeBed, underwaterDarken)
 })()
 
-// Roughness variation: icy patches and the wet shore are smoother (real
-// specular response), dry sand/soil/grass stay matte.
-groundMat.roughnessNode = Fn(() => {
-  const wx = positionWorld.x; const wz = positionWorld.z; const h = positionWorld.y
-  const macroN = mx_noise_float(vec3(wx.mul(0.018).add(11.7), float(0), wz.mul(0.018).sub(5.3))).mul(0.5).add(0.5)
-  const iceN = mx_noise_float(vec3(wx.mul(0.09).sub(4.7), float(0), wz.mul(0.09).add(9.2))).mul(0.5).add(0.5)
-  const icePatch = smoothstep(float(0.42), float(0.8), iceN.mul(0.65).add(macroN.mul(0.35)))
-  const wetT = float(1).sub(smoothstep(waterLevel.add(float(0.15)), waterLevel.add(float(1.7)), h))
-  return float(0.94).sub(icePatch.mul(glossAmount).mul(0.42)).sub(wetT.mul(0.34))
-})()
 
 const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SEGMENTS, GROUND_SEGMENTS)
 const groundMesh = new THREE.Mesh(groundGeo, groundMat)
@@ -727,7 +746,7 @@ let _groundPending = false
 let _groundTargetX = 0, _groundTargetZ = 0
 let _groundRow = 0
 let _groundBuffer = null // off-screen Float32Array for Z values
-const GROUND_ROWS_PER_FRAME = 40 // more rows per frame since we're not uploading each tick
+const GROUND_ROWS_PER_FRAME = 32 // more rows per frame since we're not uploading each tick
 const _groundSegsP1 = GROUND_SEGMENTS + 1
 
 function updateGround(px, pz) {
@@ -811,7 +830,7 @@ const HF_ROWS_PER_FRAME = 12 // reduced from 40 to spread load more
 
 function createHeightfield(cx, cz) {
   _hfCx = cx; _hfCz = cz
-  _hfHeights = new Float32Array((HF_RES + 1) * (HF_RES + 1))
+  if (!_hfHeights) _hfHeights = _hfStagedHeights || new Float32Array((HF_RES + 1) * (HF_RES + 1))
   _hfRow = 0
   _hfPending = true
 }
@@ -847,8 +866,7 @@ function tickHeightfieldFinalize() {
     hfCollider = physicsWorld.createCollider(
       RAPIER.ColliderDesc.heightfield(HF_RES, HF_RES, _hfStagedHeights, { x: HF_SIZE, y: 1, z: HF_SIZE }).setFriction(0.8).setRestitution(0.1), hfBody)
     hfCenter = { x: _hfStagedCx, z: _hfStagedCz }
-    _hfStagedHeights = null
-    _hfFinalizeStage = 0
+    _hfFinalizeStage = 0 // keep _hfStagedHeights buffer for reuse
   }
 }
 
@@ -1289,7 +1307,7 @@ const dustSettings = {
 
 const cameraSettings = { distance: 8, height: 4, lookHeight: 1, smoothing: 0.05 }
 const fogSettings = { color: activeTheme.sky, near: activeTheme.fogNear, far: activeTheme.fogFar }
-const shadowSettings = { enabled: true, resolution: 2048, bias: -0.001, normalBias: 0.02 }
+const shadowSettings = { enabled: true, resolution: 1024, bias: -0.001, normalBias: 0.02 }
 
 function setDebugVisible(v) {
   chassisDebugBox.visible = v
@@ -1592,7 +1610,7 @@ function updateClouds(dt) {
   sunGlow.position.set(
     chassisPos.x + Math.cos(el) * Math.sin(az) * 320,
     chassisPos.y + Math.sin(el) * 320,
-    chassisPos.z + Math.cos(el) * Math.cos(az) * 320)
+    chassisPos.z + Math.cos(el) * Math.cos(az) * 300)
 }
 
 // ─── Rocks & Bushes Scatter (persistent cell-based) ─────────────────────
@@ -1600,7 +1618,7 @@ const _rockGeoCache = []
 function createRockGeometry(seed) {
   if (_rockGeoCache.length < 12) {
     for (let g = 0; g < 12; g++) {
-      const geo = new THREE.SphereGeometry(1, 14, 10)
+      const geo = new THREE.SphereGeometry(1, 10, 7)
       const pos = geo.attributes.position
       const freq1 = 1.5 + g * 0.3, freq2 = 2.8 + g * 0.2
       for (let i = 0; i < pos.count; i++) {
@@ -1642,7 +1660,7 @@ function createBushGeometry(seed) {
       }
       for (let i = 0; i < 9; i++) {
         const a = i * 2.7 + g * 1.3
-        parts.push(_coloredPart(_baseLeaf, berryColor,
+        parts.push(_coloredPart(_basePebble, berryColor,
           Math.cos(a) * 0.52, 0.42 + (i % 4) * 0.13, Math.sin(a) * 0.52,
           0.045, 0.045, 0.045))
       }
@@ -1656,7 +1674,7 @@ function createBushGeometry(seed) {
 }
 
 const SCATTER_CELL = 14
-const SCATTER_RANGE = 12
+const SCATTER_RANGE = 7
 const rockMat = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[0], roughness: 0.95, metalness: 0 })
 const rockMat2 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[1], roughness: 0.97, metalness: 0 })
 const rockMat3 = new THREE.MeshStandardMaterial({ color: activeTheme.scatter.rock[2], roughness: 0.93, metalness: 0 })
@@ -1687,7 +1705,7 @@ const _decorVariants = { pine: [], snowPine: [], leaf: [], cactus: [], tuft: [],
 
 const _baseTrunk = new THREE.CylinderGeometry(0.09, 0.15, 1, 6)
 const _baseCone = new THREE.ConeGeometry(1, 1, 8)
-const _baseLeaf = new THREE.SphereGeometry(1, 9, 7)
+const _baseLeaf = new THREE.SphereGeometry(1, 7, 5)
 const _baseCactus = new THREE.CylinderGeometry(0.24, 0.28, 1, 8)
 const _baseCactusTop = new THREE.SphereGeometry(0.24, 8, 6)
 const _baseArm = new THREE.CylinderGeometry(0.12, 0.12, 1, 7)
@@ -1733,8 +1751,8 @@ function buildDecorVariants() {
     ]
     const tiers = [[1.35, 1.18, 1.75], [2.1, 0.95, 1.55], [2.8, 0.72, 1.35], [3.45, 0.47, 1.15]]
     tiers.forEach((t, ti) => {
-      for (let b = 0; b < 5; b++) { // drooping branches under each tier
-        const a = (b / 5) * Math.PI * 2 + ti * 0.65 + i
+      for (let b = 0; b < 3; b++) { // drooping branches under each tier
+        const a = (b / 3) * Math.PI * 2 + ti * 0.65 + i
         pineParts.push(_coloredPart(_baseBranch, d.trunk,
           Math.cos(a) * t[1] * 0.42 * w, t[0] - 0.28, Math.sin(a) * t[1] * 0.42 * w,
           1, t[1] * 1.05, 1, Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15))
@@ -1796,14 +1814,14 @@ function buildDecorVariants() {
   // Grass / dry tufts: 11 tilted blades + seed heads (~0.6 tall)
   for (let v = 0; v < 3; v++) {
     const parts = []
-    for (let b = 0; b < 11; b++) {
-      const a = (b / 11) * Math.PI * 2 + v * 0.7
+    for (let b = 0; b < 8; b++) {
+      const a = (b / 8) * Math.PI * 2 + v * 0.7
       const tilt = 0.22 + ((b * 37 + v * 11) % 10) / 10 * 0.42
       const bh = 0.5 + ((b * 13 + v * 7) % 10) / 10 * 0.38
       parts.push(_coloredPart(_baseBlade, b % 3 === 0 ? d.dead : d.tuft,
         Math.cos(a) * 0.16, bh / 2, Math.sin(a) * 0.16,
         0.8, bh, 0.8, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt))
-      if (b % 4 === 0) parts.push(_coloredPart(_baseLeaf, d.dead,
+      if (b % 4 === 0) parts.push(_coloredPart(_basePebble, d.dead,
         Math.cos(a) * 0.28, bh + 0.04, Math.sin(a) * 0.28, 0.045, 0.09, 0.045))
     }
     _decorVariants.tuft.push(_mergeDecor(parts))
@@ -1845,8 +1863,8 @@ function buildPropVariants(d) {
       const fx = Math.cos(a) * dist, fz = Math.sin(a) * dist
       const fh = 0.34 + (f % 3) * 0.1
       parts.push(_coloredPart(_baseBranch, stem, fx, fh / 2, fz, 0.45, fh, 0.45, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15))
-      parts.push(_coloredPart(_baseLeaf, petalSets[v][f % 3], fx, fh + 0.05, fz, 0.09, 0.06, 0.09))
-      parts.push(_coloredPart(_baseLeaf, '#e9c94a', fx, fh + 0.1, fz, 0.04, 0.04, 0.04))
+      parts.push(_coloredPart(_basePebble, petalSets[v][f % 3], fx, fh + 0.05, fz, 0.09, 0.06, 0.09))
+      parts.push(_coloredPart(_basePebble, '#e9c94a', fx, fh + 0.1, fz, 0.04, 0.04, 0.04))
     }
     for (let b = 0; b < 7; b++) {
       const a = b * 0.9 + v
@@ -2722,7 +2740,8 @@ function destroyObject(handle, impactVel) {
   // Remove mesh from scene
   if (mesh.parent) mesh.parent.remove(mesh)
   mesh.traverse(c => {
-    if (c.geometry && !_sharedGeos.has(c.geometry) && !_rockGeoCache.includes(c.geometry)) {
+    if (c.geometry && !_sharedGeos.has(c.geometry) && !_rockGeoCache.includes(c.geometry)
+        && !_decorGeoCache.has(c.geometry) && !_bushGeoCache.includes(c.geometry)) {
       c.geometry.dispose()
     }
   })
@@ -2747,6 +2766,10 @@ function buildCell(cellX, cellZ) {
   if (scatterCells.has(key)) return
   const objs = []
   const wx0 = cellX * SCATTER_CELL, wz0 = cellZ * SCATTER_CELL
+  const cellDist = Math.max(
+    Math.abs(cellX - (_lastScatterCX ?? 0)), Math.abs(cellZ - (_lastScatterCZ ?? 0)))
+  const detail = cellDist <= 4 // tufts/props only near the car
+  let rockMesh = null
   const r1 = seededRand(wx0, wz0, 1)
   const r2 = seededRand(wx0, wz0, 2)
 
@@ -2767,11 +2790,11 @@ function buildCell(cellX, cellZ) {
       )
       mesh.scale.set(scale, scale * (0.5 + seededRand(wx0, wz0, 10) * 0.6), scale)
       mesh.castShadow = true; mesh.receiveShadow = true
-      scatterGroup.add(mesh); objs.push(mesh)
+      scatterGroup.add(mesh); objs.push(mesh); rockMesh = mesh
     }
   }
 
-  if (r2 < 0.24) {
+  if (r2 < 0.24 && cellDist <= 6) {
     const wx = wx0 + (seededRand(wx0, wz0, 11) - 0.5) * SCATTER_CELL * 0.8
     const wz = wz0 + (seededRand(wx0, wz0, 12) - 0.5) * SCATTER_CELL * 0.8
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2815,7 +2838,7 @@ function buildCell(cellX, cellZ) {
     }
     // Grass / dry tufts — tiny, no collider, no shadow casting
     const tuftChance = activeThemeName === 'snowfield' ? 0.26 : 0.40
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < (detail ? 2 : 0); k++) {
       if (seededRand(wx0, wz0, 50 + k * 10) >= tuftChance) continue
       const wx = wx0 + (seededRand(wx0, wz0, 51 + k * 10) - 0.5) * SCATTER_CELL * 0.9
       const wz = wz0 + (seededRand(wx0, wz0, 52 + k * 10) - 0.5) * SCATTER_CELL * 0.9
@@ -2829,7 +2852,7 @@ function buildCell(cellX, cellZ) {
       scatterGroup.add(mesh); objs.push(mesh)
     }
     // Dead shrub (snow/green) or tumbleweed (desert) — sparse, no collider
-    if (seededRand(wx0, wz0, 70) < 0.08) {
+    if (detail && seededRand(wx0, wz0, 70) < 0.08) {
       const wx = wx0 + (seededRand(wx0, wz0, 71) - 0.5) * SCATTER_CELL * 0.8
       const wz = wz0 + (seededRand(wx0, wz0, 72) - 0.5) * SCATTER_CELL * 0.8
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2849,7 +2872,7 @@ function buildCell(cellX, cellZ) {
     // ── Realistic props (v5): richer ground detail, no colliders ──
     // Budget: ~+0.45-0.65 tiny merged meshes/cell — sparse, not filled.
     const prop = (list, seedBase, chance, minH, maxSlope, scaleMin, scaleVar, yOff = -0.03) => {
-      if (seededRand(wx0, wz0, seedBase) >= chance) return
+      if (!detail || seededRand(wx0, wz0, seedBase) >= chance) return
       const wx = wx0 + (seededRand(wx0, wz0, seedBase + 1) - 0.5) * SCATTER_CELL * 0.9
       const wz = wz0 + (seededRand(wx0, wz0, seedBase + 2) - 0.5) * SCATTER_CELL * 0.9
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2880,7 +2903,7 @@ function buildCell(cellX, cellZ) {
       prop(_decorVariants.deadTree, 110, 0.07, wl + 1.0, 0.6, 0.85, 0.55)
       prop(_decorVariants.log, 120, 0.05, wl + 1.0, 0.6, 0.85, 0.6)
       // Palms only near water (oasis): custom height band check
-      if (seededRand(wx0, wz0, 150) < 0.40) {
+      if (detail && seededRand(wx0, wz0, 150) < 0.40) {
         const wx = wx0 + (seededRand(wx0, wz0, 151) - 0.5) * SCATTER_CELL * 0.9
         const wz = wz0 + (seededRand(wx0, wz0, 152) - 0.5) * SCATTER_CELL * 0.9
         const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2941,14 +2964,14 @@ function buildCell(cellX, cellZ) {
   }
 
   // Add colliders for rocks
-  if (r1 < 0.28 && objs.length > 0) {
-    const rockMesh = objs[0]
-    if (rockMesh && rockMesh.isMesh) {
+  if (rockMesh) {
+    {
       const s = rockMesh.scale
       addDestructibleCollider(rockMesh, key, s.x * 0.6, s.y * 0.5, s.z * 0.6, false)
     }
   }
 
+  for (const obj of objs) obj.traverse(c => { c.matrixAutoUpdate = false; c.updateMatrix() })
   scatterCells.set(key, objs)
 }
 
@@ -2960,7 +2983,7 @@ function removeCell(key) {
     obj.traverse(c => {
       // Only per-cell geometries (desert ruins) are disposed; every cached
       // geometry (rock/decor/bush/structure) lives in a shared cache set.
-      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_decorGeoCache.has(c.geometry) && !_sharedGeos.has(c.geometry)) {
+      if (c.geometry && !_rockGeoCache.includes(c.geometry) && !_decorGeoCache.has(c.geometry) && !_sharedGeos.has(c.geometry) && !_bushGeoCache.includes(c.geometry)) {
         c.geometry.dispose()
       }
     })
@@ -2983,7 +3006,7 @@ function removeCell(key) {
 
 let _lastScatterCX = null, _lastScatterCZ = null
 let _scatterBuildQueue = []
-const SCATTER_CELLS_PER_FRAME = 4
+const SCATTER_CELLS_PER_FRAME = 2
 const MAX_SCATTER_CELLS = (SCATTER_RANGE * 2 + 1) * (SCATTER_RANGE * 2 + 1)
 
 function updateScatter(px, pz) {
@@ -2995,7 +3018,7 @@ function updateScatter(px, pz) {
   // Remove ALL far-away cells (no cap): additions are a full new column
   // (~25 cells) per cell crossed, so capping removal made the cell/mesh
   // count grow without bound while driving — the freeze bug.
-  const maxDist = SCATTER_RANGE + 1
+  const maxDist = SCATTER_RANGE
   for (const key of [...scatterCells.keys()]) {
     const sep = key.indexOf(',')
     const kx = parseInt(key.substring(0, sep))
@@ -3031,7 +3054,7 @@ function tickScatterBuild() {
 
 updateScatter(0, 0)
 // Build the nearest cells synchronously; the rest stream in per-frame
-while (_scatterBuildQueue.length > 0 && scatterCells.size < 220) tickScatterBuild()
+while (_scatterBuildQueue.length > 0 && scatterCells.size < 130) tickScatterBuild()
 
 let windDustIndex = 0
 let windTime = 0
@@ -3380,11 +3403,11 @@ async function animate() {
         animate._qFrames = 0
         if (animate._ema > 26 && (animate._qLevel || 0) < 3) {
           animate._qLevel = (animate._qLevel || 0) + 1
-          const pr = [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1][animate._qLevel]
+          const pr = Math.min(Math.min(devicePixelRatio, 1.5), [1.5, 1.25, 1, 0.85][animate._qLevel])
           renderer.setPixelRatio(pr)
           renderer.setSize(innerWidth, innerHeight)
-          if (animate._qLevel === 3 && dirLight.shadow.mapSize.x > 1024) {
-            dirLight.shadow.mapSize.set(1024, 1024)
+          if (animate._qLevel === 3 && dirLight.shadow.mapSize.x > 512) {
+            dirLight.shadow.mapSize.set(512, 512)
             if (dirLight.shadow.map) { dirLight.shadow.map.dispose(); dirLight.shadow.map = null }
           }
           console.info('Auto-quality level', animate._qLevel, 'pixelRatio', pr)
@@ -3393,18 +3416,38 @@ async function animate() {
     }
     animate._lastT = now
   }
-  } catch (err) { console.error('Animation loop error:', err) }
+  } catch (err) {
+    animate._errCount = (animate._errCount || 0) + 1
+    if (animate._errCount <= 5) console.error('Animation loop error:', err)
+    if (animate._errCount === 120) { // persistent error: stop instead of freezing silently
+      renderer.setAnimationLoop(null)
+      console.error('Animation loop stopped after repeated errors. Reload the page.')
+    }
+  }
 }
 
 setLoading('Ready', 100)
 const loaderEl = document.getElementById('loader')
 if (loaderEl) { setTimeout(() => { loaderEl.style.opacity = '0'; setTimeout(() => loaderEl.remove(), 600) }, 300) }
 
+renderer.onDeviceLost = (info) => {
+  console.error('GPU device lost:', info)
+  renderer.setAnimationLoop(null)
+  const el = document.createElement('div')
+  el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px'
+  el.innerHTML = '<div style="font-size:20px;font-weight:600">Graphics device lost</div><div style="opacity:0.75;max-width:420px">The GPU driver reset. Reload the page to keep driving.</div>'
+  const btn = document.createElement('button')
+  btn.textContent = 'Reload game'
+  btn.style.cssText = 'padding:10px 26px;border-radius:999px;border:0;background:#e39a2e;color:#1a1206;font-weight:600;cursor:pointer'
+  btn.onclick = () => location.reload()
+  el.appendChild(btn); document.body.appendChild(el)
+}
 renderer.setAnimationLoop(animate)
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight)
+  const pr = Math.min(Math.min(devicePixelRatio, 1.5), [1.5, 1.25, 1, 0.85][animate._qLevel || 0])
+  renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight)
 })
   </script>
 </body>
