@@ -1,6 +1,6 @@
-# Terrain Vehicle – WebGPU
+# Mossroad Expedition
 
-Game 03 by MD. Omar Faruk. A single-file off-road driving game over procedural terrain, built with Three.js WebGPU and Rapier physics (loaded from CDN).
+Game 03 by MD. Omar Faruk. Mossroad Expedition is a single-file off-road driving game over procedural terrain, built with Three.js WebGPU and Rapier physics (loaded from CDN).
 
 ## Controls
 
