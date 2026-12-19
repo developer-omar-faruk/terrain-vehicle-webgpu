@@ -491,7 +491,7 @@ stats.init(renderer)
 const perlin = new ImprovedNoise()
 const terrainSettings = { frequency: 0.004, amplitude: 14 }
 
-function getTerrainHeight(x, z) {
+function getBaseTerrainHeight(x, z) {
   const s = terrainSettings.frequency
   const a = terrainSettings.amplitude
   let h = 0
@@ -499,6 +499,38 @@ function getTerrainHeight(x, z) {
   h += perlin.noise(x * s * 2, 1, z * s * 2) * a * 0.5
   h += perlin.noise(x * s * 4, 2, z * s * 4) * a * 0.25
   return h
+}
+
+/* ─── Dirt road: endless winding trail, shader-drawn, height-flattened ──
+   Centerline x = f(z) (sine sum, passes through origin at spawn).
+   The ground shader paints dirt + wheel tracks by distance to the
+   centerline; getTerrainHeight benches the terrain toward a smoothed
+   centerline height near the road so it is drivable. Visual ground,
+   physics heightfield and scatter all share getTerrainHeight, so they
+   stay consistent. Extra noise is only sampled within 10 units of the
+   road, so the cost is negligible elsewhere. */
+const ROAD_HALF_WIDTH = 3.0
+function roadCenterX(z) {
+  return 18 * Math.sin(z * 0.011) + 10 * Math.sin(z * 0.023 + 1.7) - 10 * Math.sin(1.7)
+}
+function roadDist(x, z) {
+  const d = 18 * 0.011 * Math.cos(z * 0.011) + 10 * 0.023 * Math.cos(z * 0.023 + 1.7)
+  return Math.abs(x - roadCenterX(z)) / Math.sqrt(1 + d * d)
+}
+function getTerrainHeight(x, z) {
+  const h = getBaseTerrainHeight(x, z)
+  const rd = roadDist(x, z)
+  if (rd > 10) return h
+  // Smoothed centerline height (longitudinal average) = road surface height.
+  // Clamped at ford depth so lake crossings stay shallow/drivable instead
+  // of dropping into deep water.
+  let hr = 0.25 * getBaseTerrainHeight(roadCenterX(z - 14), z - 14)
+    + 0.5 * getBaseTerrainHeight(roadCenterX(z), z)
+    + 0.25 * getBaseTerrainHeight(roadCenterX(z + 14), z + 14)
+  hr = Math.max(hr, -5.9)
+  const t = Math.min(1, Math.max(0, (10 - rd) / 7.5))
+  const blend = t * t * (3 - 2 * t) * 0.94
+  return h + (hr - h) * blend
 }
 
 
@@ -533,6 +565,7 @@ const MAP_THEMES = {
       grassColor1: '#f2f6fa', grassColor2: '#a9c8e2',
       waterColor: '#3d7ea6', waterColorDeep: '#1d4e6b',
       rockColor1: '#6a7076', rockColor2: '#3f454d', capColor: '#f4f8fb',
+      roadColor: '#c3d5e6', roadTrackColor: '#93aec6', roadEdgeColor: '#e8f1f8',
       soilAmount: 0.7, rippleAmount: 0.25, strataAmount: 0.5, bumpAmount: 0.38, glossAmount: 1.0,
     },
   },
@@ -560,6 +593,7 @@ const MAP_THEMES = {
       grassColor1: '#86a854', grassColor2: '#3f6b38',
       waterColor: '#3a7ca5', waterColorDeep: '#1e4f6e',
       rockColor1: '#77705f', rockColor2: '#4c463c', capColor: '#8fa468',
+      roadColor: '#8a6a48', roadTrackColor: '#5d4530', roadEdgeColor: '#a8895e',
       soilAmount: 0.6, rippleAmount: 0.0, strataAmount: 0.45, bumpAmount: 0.45, glossAmount: 0.35,
     },
   },
@@ -587,6 +621,7 @@ const MAP_THEMES = {
       grassColor1: '#e3ba74', grassColor2: '#c2944e',
       waterColor: '#2e8f8a', waterColorDeep: '#175e63',
       rockColor1: '#8f6242', rockColor2: '#5d3d28', capColor: '#e6c891',
+      roadColor: '#c49a62', roadTrackColor: '#966f3e', roadEdgeColor: '#dcb87e',
       soilAmount: 0.7, rippleAmount: 1.0, strataAmount: 0.7, bumpAmount: 0.52, glossAmount: 0.15,
     },
   },
@@ -642,6 +677,9 @@ const waterColorDeep = uniform(new THREE.Color(biomeSettings.waterColorDeep))
 const rockColor1 = uniform(new THREE.Color(biomeSettings.rockColor1))
 const rockColor2 = uniform(new THREE.Color(biomeSettings.rockColor2))
 const capColor = uniform(new THREE.Color(biomeSettings.capColor))
+const roadColor = uniform(new THREE.Color(biomeSettings.roadColor))
+const roadTrackColor = uniform(new THREE.Color(biomeSettings.roadTrackColor))
+const roadEdgeColor = uniform(new THREE.Color(biomeSettings.roadEdgeColor))
 const soilAmount = uniform(biomeSettings.soilAmount ?? 0.5)
 const rippleAmount = uniform(biomeSettings.rippleAmount ?? 0)
 const strataAmount = uniform(biomeSettings.strataAmount ?? 0.5)
@@ -701,6 +739,25 @@ groundMat.colorNode = Fn(() => {
   const ripple = wx.mul(0.85).add(wz.mul(0.38)).mul(1.9).add(patchBreak.mul(5.0)).sin()
   surfaceColor = surfaceColor.mul(ripple.mul(0.045).mul(rippleAmount).add(1))
 
+  // Dirt road: distance to the winding centerline (same sine sum as the
+  // JS roadCenterX). Edge wobbles with existing patch noise so it reads as
+  // a worn trail, not a painted stripe. Two darker wheel tracks, dusty
+  // lighter center and edges. Cheap: a few sin/abs, no extra noise.
+  const roadCx = wz.mul(0.011).sin().mul(18)
+    .add(wz.mul(0.023).add(1.7).sin().mul(10)).sub(10 * Math.sin(1.7))
+  const roadSlope = wz.mul(0.011).cos().mul(0.198)
+    .add(wz.mul(0.023).add(1.7).cos().mul(0.23))
+  const roadD = wx.sub(roadCx).abs().div(roadSlope.mul(roadSlope).add(1).sqrt())
+  const roadDw = roadD.add(patchBreak.sub(0.5).mul(1.1))
+  const roadMask = float(1).sub(smoothstep(float(2.7), float(3.9), roadDw))
+  const trackMask = float(1).sub(smoothstep(float(0.16), float(0.46), roadD.sub(1.05).abs()))
+  const centerDust = float(1).sub(smoothstep(float(0.1), float(1.7), roadD))
+  const edgeDust = smoothstep(float(2.2), float(3.1), roadDw).mul(roadMask)
+  let roadCol = mix(roadColor, roadEdgeColor, centerDust.mul(0.45).add(edgeDust.mul(0.7)))
+  roadCol = mix(roadCol, roadTrackColor, trackMask.mul(0.8))
+  roadCol = roadCol.mul(detailN.mul(0.22).add(0.89))
+  surfaceColor = mix(surfaceColor, roadCol, roadMask.mul(0.96))
+
   // Fine grain, kept subtle so it textures without sparkling
   const grain = mx_noise_float(vec3(wx.mul(2.4), float(0), wz.mul(2.4))).mul(0.5).add(0.5)
   const grainMul = grain.mul(0.18).add(0.91)
@@ -731,7 +788,7 @@ groundMat.colorNode = Fn(() => {
   // Sandy lake bed under the water instead of a flat dark tint
   const underwaterDarken = smoothstep(waterLevel.add(float(0.5)), waterLevel.sub(float(1.5)), h)
   const lakeBed = mix(sandColor2, waterColorDeep, float(0.45)).mul(0.72).mul(grainMul)
-  return mix(surfaceColor, lakeBed, underwaterDarken)
+  return mix(surfaceColor, lakeBed, underwaterDarken.mul(float(1).sub(roadMask.mul(0.65))))
 })()
 
 
@@ -1854,24 +1911,32 @@ function buildDecorVariants() {
 function buildPropVariants(d) {
   if (_decorVariants.flower.length) return
   const stem = '#4a6b38', wood = '#7a5a3c', woodDark = '#5d4630', bark = '#6b4f36'
-  // Wildflower patch: stems + big saturated heads among grass blades.
-  // Heads are deliberately oversized/bright so patches read as color from
-  // the chase camera; still ONE merged mesh per patch, cached variants.
+  // Wildflower patch: small plant-like flowers — thin stem, two leaves,
+  // flattened petal disc with a raised center, varied heights, among
+  // grass blades. Heads smaller than before (natural proportions) but
+  // colors stay saturated enough to read from the chase camera.
+  // Still ONE merged mesh per patch, cached variants, no shadow/collider.
   const petalSets = [['#ffffff', '#ffd23f', '#9b4dca'], ['#ff5f8f', '#ffffff', '#ff7b39'], ['#9b4dca', '#ff5f8f', '#ffd23f']]
+  const leafGreen = '#55763e'
   for (let v = 0; v < 3; v++) {
     const parts = []
-    for (let f = 0; f < 14; f++) {
-      const a = f * 2.4 + v * 1.1, dist = 0.18 + (f % 5) * 0.22
+    for (let f = 0; f < 16; f++) {
+      const a = f * 2.4 + v * 1.1, dist = 0.15 + (f % 6) * 0.24
       const fx = Math.cos(a) * dist, fz = Math.sin(a) * dist
-      const fh = 0.46 + (f % 4) * 0.11
-      parts.push(_coloredPart(_baseBranch, stem, fx, fh / 2, fz, 0.5, fh, 0.5, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15))
-      parts.push(_coloredPart(_basePebble, petalSets[v][f % 3], fx, fh + 0.07, fz, 0.17, 0.11, 0.17))
-      parts.push(_coloredPart(_basePebble, '#ffdf4d', fx, fh + 0.16, fz, 0.075, 0.07, 0.075))
+      const fh = 0.34 + ((f * 37 + v * 13) % 5) * 0.07
+      const lean = Math.sin(a * 3 + v) * 0.12
+      parts.push(_coloredPart(_baseBlade, stem, fx, fh / 2, fz, 0.42, fh, 0.42, lean, 0, -lean))
+      // two small leaves halfway up the stem
+      parts.push(_coloredPart(_baseBlade, leafGreen, fx + 0.09, fh * 0.45, fz, 0.55, 0.22, 0.28, 0, a, -0.9))
+      parts.push(_coloredPart(_baseBlade, leafGreen, fx - 0.09, fh * 0.6, fz, 0.5, 0.2, 0.26, 0, a + 2.1, 0.9))
+      // petal disc + center (smaller than the old 0.17 blob heads)
+      parts.push(_coloredPart(_basePebble, petalSets[v][f % 3], fx + lean * fh * 0.5, fh + 0.03, fz, 0.115, 0.045, 0.115))
+      parts.push(_coloredPart(_basePebble, '#ffdf4d', fx + lean * fh * 0.5, fh + 0.075, fz, 0.05, 0.045, 0.05))
     }
-    for (let b = 0; b < 7; b++) {
-      const a = b * 0.9 + v
-      parts.push(_coloredPart(_baseBlade, d.tuft, Math.cos(a) * 0.4, 0.22, Math.sin(a) * 0.4,
-        0.8, 0.48, 0.8, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4))
+    for (let b = 0; b < 8; b++) {
+      const a = b * 0.85 + v
+      parts.push(_coloredPart(_baseBlade, d.tuft, Math.cos(a) * 0.55, 0.2, Math.sin(a) * 0.55,
+        0.8, 0.44, 0.8, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4))
     }
     _decorVariants.flower.push(_mergeDecor(parts))
   }
@@ -2779,7 +2844,7 @@ function buildCell(cellX, cellZ) {
     const wx = wx0 + (seededRand(wx0, wz0, 3) - 0.5) * SCATTER_CELL * 0.8
     const wz = wz0 + (seededRand(wx0, wz0, 4) - 0.5) * SCATTER_CELL * 0.8
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-    if (h >= biomeSettings.waterLevel - 0.5) {
+    if (h >= biomeSettings.waterLevel - 0.5 && roadDist(wx, wz) > 4.2) {
       const scale = 0.3 + seededRand(wx0, wz0, 5) * 1.2
       const geo = createRockGeometry(r1 + cellX * 0.137 + cellZ * 0.293)
       const mat = rockMats[Math.floor(seededRand(wx0, wz0, 6) * 3)]
@@ -2800,7 +2865,7 @@ function buildCell(cellX, cellZ) {
     const wx = wx0 + (seededRand(wx0, wz0, 11) - 0.5) * SCATTER_CELL * 0.8
     const wz = wz0 + (seededRand(wx0, wz0, 12) - 0.5) * SCATTER_CELL * 0.8
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-    if (h >= biomeSettings.sandEnd - 0.5) {
+    if (h >= biomeSettings.sandEnd - 0.5 && roadDist(wx, wz) > 3.9) {
       const scale = 0.5 + seededRand(wx0, wz0, 13) * 0.8
       const bg = createBushGeometry(seededRand(wx0, wz0, 16))
       bg.position.set(wx, h - 0.05, wz)
@@ -2821,7 +2886,7 @@ function buildCell(cellX, cellZ) {
       const wx = wx0 + (seededRand(wx0, wz0, 41) - 0.5) * SCATTER_CELL * 0.8
       const wz = wz0 + (seededRand(wx0, wz0, 42) - 0.5) * SCATTER_CELL * 0.8
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-      if (h >= biomeSettings.waterLevel + 1.0 && h <= 11 && terrainSlope(wx, wz) < 0.55) {
+      if (h >= biomeSettings.waterLevel + 1.0 && h <= 11 && terrainSlope(wx, wz) < 0.55 && roadDist(wx, wz) > 4.6) {
         const variant = Math.floor(seededRand(wx0, wz0, 44) * 3)
         let geo
         if (activeThemeName === 'desert') geo = _decorVariants.cactus[variant]
@@ -2845,7 +2910,7 @@ function buildCell(cellX, cellZ) {
       const wx = wx0 + (seededRand(wx0, wz0, 51 + k * 10) - 0.5) * SCATTER_CELL * 0.9
       const wz = wz0 + (seededRand(wx0, wz0, 52 + k * 10) - 0.5) * SCATTER_CELL * 0.9
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-      if (h < biomeSettings.waterLevel + 0.4 || terrainSlope(wx, wz) >= 0.8) continue
+      if (h < biomeSettings.waterLevel + 0.4 || terrainSlope(wx, wz) >= 0.8 || roadDist(wx, wz) < 3.4) continue
       const mesh = new THREE.Mesh(_decorVariants.tuft[k % 3], decorMat)
       mesh.position.set(wx, h - 0.03, wz)
       mesh.rotation.y = seededRand(wx0, wz0, 53 + k * 10) * Math.PI * 2
@@ -2858,7 +2923,7 @@ function buildCell(cellX, cellZ) {
       const wx = wx0 + (seededRand(wx0, wz0, 71) - 0.5) * SCATTER_CELL * 0.8
       const wz = wz0 + (seededRand(wx0, wz0, 72) - 0.5) * SCATTER_CELL * 0.8
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-      if (h >= biomeSettings.waterLevel + 0.6 && terrainSlope(wx, wz) < 0.7) {
+      if (h >= biomeSettings.waterLevel + 0.6 && terrainSlope(wx, wz) < 0.7 && roadDist(wx, wz) > 3.8) {
         const isTumble = activeThemeName === 'desert'
         const mesh = isTumble
           ? new THREE.Mesh(_decorVariants.tumble, tumbleMat)
@@ -2873,12 +2938,12 @@ function buildCell(cellX, cellZ) {
     }
     // ── Realistic props (v5): richer ground detail, no colliders ──
     // Budget: ~+0.45-0.65 tiny merged meshes/cell — sparse, not filled.
-    const prop = (list, seedBase, chance, minH, maxSlope, scaleMin, scaleVar, yOff = -0.03) => {
-      if (!detail || seededRand(wx0, wz0, seedBase) >= chance) return
+    const prop = (list, seedBase, chance, minH, maxSlope, scaleMin, scaleVar, yOff = -0.03, maxDist = 4) => {
+      if (cellDist > maxDist || seededRand(wx0, wz0, seedBase) >= chance) return
       const wx = wx0 + (seededRand(wx0, wz0, seedBase + 1) - 0.5) * SCATTER_CELL * 0.9
       const wz = wz0 + (seededRand(wx0, wz0, seedBase + 2) - 0.5) * SCATTER_CELL * 0.9
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-      if (h < minH || terrainSlope(wx, wz) >= maxSlope) return
+      if (h < minH || terrainSlope(wx, wz) >= maxSlope || roadDist(wx, wz) < 3.35) return
       const geo = list[Math.floor(seededRand(wx0, wz0, seedBase + 3) * list.length)]
       const mesh = new THREE.Mesh(geo, decorMat)
       const scale = scaleMin + seededRand(wx0, wz0, seedBase + 4) * scaleVar
@@ -2897,8 +2962,12 @@ function buildCell(cellX, cellZ) {
     if (activeThemeName === 'green') {
       // Flowers are the color accent: frequent near the car (detail cells
       // only), no collider, no shadow casting (prop() sets castShadow=false)
-      prop(_decorVariants.flower, 100, 0.45, wl + 0.7, 0.65, 1.15, 0.9)
-      prop(_decorVariants.flower, 110, 0.20, wl + 0.7, 0.65, 1.0, 0.8)
+      // Flowers stream per-cell with the scatter queue (build 2/frame,
+      // removed with far cells) like everything else — never preloaded.
+      // Wider radius than other detail props so open meadows get flowers,
+      // not only near the car; chance falls off with cell distance.
+      prop(_decorVariants.flower, 100, cellDist <= 4 ? 0.42 : 0.20, wl + 0.45, 0.75, 1.0, 0.7, -0.03, 7)
+      prop(_decorVariants.flower, 110, cellDist <= 4 ? 0.18 : 0.08, wl + 0.45, 0.75, 0.9, 0.6, -0.03, 7)
       prop(_decorVariants.log, 120, 0.07, wl + 1.0, 0.6, 0.9, 0.7)
       prop(_decorVariants.mushroom, 130, 0.07, wl + 1.0, 0.65, 1.1, 0.9)
       prop(_decorVariants.signpost, 140, 0.05, wl + 1.0, 0.5, 0.95, 0.3)
@@ -2911,7 +2980,7 @@ function buildCell(cellX, cellZ) {
         const wx = wx0 + (seededRand(wx0, wz0, 151) - 0.5) * SCATTER_CELL * 0.9
         const wz = wz0 + (seededRand(wx0, wz0, 152) - 0.5) * SCATTER_CELL * 0.9
         const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-        if (h >= wl + 0.35 && h <= wl + 2.4 && terrainSlope(wx, wz) < 0.55) {
+        if (h >= wl + 0.35 && h <= wl + 2.4 && terrainSlope(wx, wz) < 0.55 && roadDist(wx, wz) > 4.6) {
           const mesh = new THREE.Mesh(_decorVariants.palm[Math.floor(seededRand(wx0, wz0, 153) * 2)], decorMat)
           const scale = 0.85 + seededRand(wx0, wz0, 154) * 0.5
           mesh.position.set(wx, h - 0.05, wz)
@@ -2937,7 +3006,7 @@ function buildCell(cellX, cellZ) {
     const wz = wz0 + (seededRand(wx0, wz0, 22) - 0.5) * SCATTER_CELL * 0.6
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
     // Only place on sandy/low terrain
-    if (h >= biomeSettings.waterLevel + 0.5 && h <= biomeSettings.dirtEnd + 1) {
+    if (h >= biomeSettings.waterLevel + 0.5 && h <= biomeSettings.dirtEnd + 1 && roadDist(wx, wz) > 7) {
       const ruinSeed = seededRand(wx0, wz0, 23)
       const ruin = activeThemeName === 'desert' ? createRuinCluster(ruinSeed) : createThemeStructure(ruinSeed, false)
       const scale = 0.8 + seededRand(wx0, wz0, 24) * 0.6
@@ -2955,7 +3024,7 @@ function buildCell(cellX, cellZ) {
     const wx = wx0 + (seededRand(wx0, wz0, 31) - 0.5) * SCATTER_CELL * 0.4
     const wz = wz0 + (seededRand(wx0, wz0, 32) - 0.5) * SCATTER_CELL * 0.4
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
-    if (h >= biomeSettings.waterLevel + 1.0 && h <= biomeSettings.dirtEnd + 2) {
+    if (h >= biomeSettings.waterLevel + 1.0 && h <= biomeSettings.dirtEnd + 2 && roadDist(wx, wz) > 13) {
       const bigSeed = seededRand(wx0, wz0, 33)
       const bigRuin = activeThemeName === 'desert' ? createLargeRuin(bigSeed) : createThemeStructure(bigSeed, true)
       const scale = activeThemeName === 'desert' ? 2.2 + seededRand(wx0, wz0, 34) * 1.3 : 1.3 + seededRand(wx0, wz0, 34) * 0.65
