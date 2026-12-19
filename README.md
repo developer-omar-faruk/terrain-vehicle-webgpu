@@ -22,21 +22,35 @@ Game 03 by MD. Omar Faruk. Mossroad Expedition is a single-file off-road driving
 
 ## Full game
 
-- Homepage over the live scene: PLAY starts the current mission directly
-  (fade → objective → 3-2-1 countdown → drive). MISSIONS / GARAGE /
-  SETTINGS are optional.
-- 24 long missions (8 per map, 3.0–8.0 km, 10–20 checkpoint gates along
-  the dirt road): time trial, treasure collect, destruction, river ford
-  and delivery. Stars by time/objective; coins + gems as rewards.
-- Maps: Green Field open; Desert unlocks at 15 stars, Snowfield at 30.
+- Homepage with a hero background image per map (Green Field / Desert /
+  Snowfield — clicking a map card switches the homepage, loading, pause
+  and result background to that map): PLAY starts free-collect driving directly
+  (fade → objective → 3-2-1 countdown → drive). MISSIONS opens the
+  24 long missions (8 per map); GARAGE / SETTINGS are optional. Both
+  modes work, with per-mode HUD and mission result screen.
+- **TEST MODE (current build):** everything is unlocked for playtesting —
+  all maps, all 24 missions, and a starting grant of 99,999 coins,
+  99 diamonds and 90 shards so garage upgrades can be tried. Reset All
+  returns to this test grant. Before production release set
+  `TEST_MODE = false` in `index.html` to restore normal balances/unlocks.
+- Free collect: spinning coins (+10) and faceted gem shards sit sparsely
+  along roadsides with a few scattered in the field (streamed per cell
+  around the car). 100 shards forge 1 diamond. HUD shows coins,
+  shards x/100 and diamonds; all saved.
+- Road network: 3 main north-south dirt roads, 2 side roads and east-west
+  cross roads every ~260 units, shader-drawn with flattened drivable
+  benches. Where a road crosses a lake it becomes a shallow ford causeway
+  (never a deep drop). Minimap shows the network and nearby collectibles.
+- Maps: Green Field open; Desert unlocks at 1 diamond, Snowfield at 3.
   Clicking a locked map shows a locked popup (background does not change);
   clicking an unlocked map switches the live scene theme.
-- Garage: paint colors + Engine/Tires/Boost/Armor upgrades that really
-  change acceleration, top speed, grip, boost and crash slowdown.
-- Progress (coins, gems, stars, unlocks, paint, upgrades, settings) is
-  saved in the browser via localStorage. Settings has a reset option.
-- HUD: objective + direction arrow, compass, minimap, speedometer and
-  boost stamina. Esc pauses.
+- Garage: 6 paint colors + Engine/Tires/Boost/Armor upgrades bought with
+  coins; upgrades really affect acceleration, top speed, grip, boost and
+  crash slowdown.
+- Settings: sound volume, mute/unmute and reset progress only
+  (customization sliders hidden for now, code kept).
+- Progress (coins, shards, diamonds, distance, paint, upgrades, theme,
+  settings) saves in browser localStorage.
 - Car engine sound uses real recorded engine loops — "racing car engine
   sound loops" by domasx2, CC0 (public domain), from OpenGameArt.org —
   six RPM loops embedded in the page and crossfaded by revs/speed/throttle
