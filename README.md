@@ -4,7 +4,7 @@ Game 03 by MD. Omar Faruk. A single-file off-road driving game over procedural t
 
 ## Controls
 
-- **WASD** – Drive
+- **WASD / Arrow Keys** – Drive (desktop game)
 - **Shift** – Boost
 - **Space** – Jump
 - **R** – Reset

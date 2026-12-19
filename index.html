@@ -1062,6 +1062,7 @@ orbit.enabled = false; orbit.enableDamping = true
 
 const keys = {}
 addEventListener('keydown', (e) => {
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault()
   keys[e.code] = true
   if (e.code === 'KeyP') { carSettings.debug = !carSettings.debug; setDebugVisible(carSettings.debug) }
   if (e.code === 'KeyO') {
@@ -1212,7 +1213,7 @@ hud.style.cssText = `
   z-index: 1000; user-select: none;
 `
 hud.innerHTML = `
-  <span><b>WASD</b> Drive</span><span style="opacity:0.3">·</span>
+  <span><b>WASD / Arrow Keys</b> Drive</span><span style="opacity:0.3">·</span>
   <span><b>Shift</b> Boost</span><span style="opacity:0.3">·</span>
   <span><b>Space</b> Jump</span><span style="opacity:0.3">·</span>
   <span><b>R</b> Reset</span><span style="opacity:0.3">·</span>
@@ -2332,8 +2333,8 @@ function resetCar() {
 
 async function animate() {
   try {
-  const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)
-  const steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)
+  const accel = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0)
+  const steer = ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) - ((keys.KeyD || keys.ArrowRight) ? 1 : 0)
   const spaceDown = !!keys.Space
   const jumpPressed = spaceDown && !prevSpace
   prevSpace = spaceDown
