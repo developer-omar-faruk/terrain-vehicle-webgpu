@@ -186,6 +186,170 @@
       padding: 3px 6px; cursor: pointer; outline: none;
     }
     .ctrl-select option { background: #1a2030; }
+  
+    /* ─── Full Game UI (v7 approved design) ─────────────────────────── */
+    #settings-toggle { display: none !important; }
+    #settings-panel { z-index: 3200; }
+    #loader { background: radial-gradient(1100px 620px at 70% 18%, #1d3249 0%, #122233 48%, #0b1521 100%) !important; }
+    #game-ui { position: fixed; inset: 0; z-index: 2000; font-family: 'Inter', system-ui, sans-serif; color: #eef4fa; pointer-events: none; }
+    #game-ui button { font-family: inherit; }
+    .gu-screen { position: absolute; inset: 0; display: none; pointer-events: auto; overflow: hidden; }
+    .gu-screen.on { display: block; }
+    .gu-shade { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 42%, rgba(8,15,24,0) 55%, rgba(8,15,24,.34) 100%), linear-gradient(90deg, rgba(8,15,24,.74) 0%, rgba(8,15,24,.48) 34%, rgba(8,15,24,.14) 62%, rgba(8,15,24,.05) 100%), linear-gradient(180deg, rgba(8,15,24,.42) 0%, rgba(8,15,24,.06) 30%, rgba(8,15,24,.05) 70%, rgba(8,15,24,.48) 100%); }
+    .gu-dark { position: absolute; inset: 0; background: radial-gradient(1100px 620px at 70% 18%, #1d3249 0%, #122233 48%, #0b1521 100%); }
+    .gu-dark::after { content: ""; position: absolute; inset: 0; background: radial-gradient(700px 380px at 12% 110%, rgba(227,154,46,.16), transparent 60%), radial-gradient(600px 340px at 96% -10%, rgba(168,74,74,.18), transparent 60%); }
+    .gu-btn { display: flex; align-items: center; gap: 12px; border: none; cursor: pointer; font-weight: 800; letter-spacing: .06em; border-radius: 14px; color: #fff; transition: transform .12s, filter .12s; }
+    .gu-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .gu-btn:active { transform: translateY(1px); }
+    .gu-btn svg { width: 22px; height: 22px; flex: none; }
+    .gu-primary { background: linear-gradient(180deg, #f2ab3d, #dd8c1d); color: #2a1a05; box-shadow: 0 10px 26px rgba(227,154,46,.45), inset 0 1px 0 rgba(255,255,255,.55); }
+    .gu-ghost { background: rgba(18,33,50,.96); border: 1px solid rgba(255,255,255,.18); color: #eef4fa; }
+    .gu-pill { display: flex; align-items: center; gap: 8px; background: rgba(13,24,38,.88); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 9px 18px 9px 12px; font-weight: 800; font-size: 18px; }
+    .gu-pill svg { width: 22px; height: 22px; }
+    .gu-coin-ic { color: #f5b93f; } .gu-gem-ic { color: #5fd4e6; } .gu-star-ic { color: #f5b93f; }
+    .gu-accent { color: #f2ab3d; }
+    .gu-prog { height: 8px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+    .gu-prog i { display: block; height: 100%; background: linear-gradient(90deg, #f2ab3d, #f5cf6b); border-radius: 99px; transition: width .3s; }
+    .gu-card { background: rgba(15,27,41,.88); border: 1px solid rgba(255,255,255,.13); border-radius: 18px; }
+    .gu-panel { background: rgba(16,28,42,.86); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; box-shadow: 0 18px 44px rgba(4,10,18,.45); backdrop-filter: blur(10px); }
+    /* homepage */
+    .gu-balances { position: absolute; top: 28px; right: 34px; display: flex; gap: 12px; }
+    .gu-hero { position: absolute; left: 84px; top: 64px; width: 480px; }
+    .gu-hero h1 { font-size: 76px; line-height: 1.02; font-weight: 900; letter-spacing: .01em; text-shadow: 0 4px 24px rgba(4,10,18,.45); }
+    .gu-subtitle { font-size: 19px; font-weight: 600; line-height: 1.45; color: #e8f0f7; margin: 16px 0 26px; text-shadow: 0 2px 12px rgba(4,10,18,.6); }
+    .gu-menucol { display: flex; flex-direction: column; gap: 13px; width: 320px; }
+    .gu-menucol .gu-btn { height: 60px; font-size: 21px; padding: 0 26px; border-radius: 16px; letter-spacing: .08em; }
+    .gu-menucol .gu-btn .meta { margin-left: auto; font-size: 13px; font-weight: 700; opacity: .65; white-space: nowrap; }
+    .gu-menucol .play { height: 68px; font-size: 25px; }
+    .gu-controls-note { position: absolute; left: 84px; bottom: 26px; font-size: 15px; font-weight: 700; color: #e8f0f7; text-shadow: 0 2px 10px rgba(4,10,18,.7); }
+    .gu-theme-cards { position: absolute; right: 34px; bottom: 34px; display: flex; gap: 16px; }
+    .gu-tcard { width: 196px; border-radius: 16px; overflow: hidden; background: rgba(13,24,38,.92); border: 2px solid rgba(255,255,255,.18); box-shadow: 0 16px 38px rgba(4,10,18,.5); cursor: pointer; padding: 0; text-align: left; color: #eef4fa; transition: transform .12s, border-color .12s; }
+    .gu-tcard:hover { transform: translateY(-3px); }
+    .gu-tcard.on { border-color: #f2ab3d; box-shadow: 0 0 0 1px rgba(242,171,61,.5), 0 16px 38px rgba(4,10,18,.5); }
+    .gu-tcard .thumb { height: 104px; overflow: hidden; }
+    .gu-tcard .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .gu-tcard .tlabel { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-size: 16px; font-weight: 800; }
+    .gu-tcard .tlabel svg { width: 16px; height: 16px; color: #9fb8cc; }
+    .gu-tcard .dot { display: block; width: 9px; height: 9px; border-radius: 50%; background: #f2ab3d; }
+    /* popup */
+    .gu-popup-dim { position: absolute; inset: 0; z-index: 50; background: rgba(6,12,20,.55); display: none; align-items: center; justify-content: center; pointer-events: auto; }
+    .gu-popup-dim.show { display: flex; }
+    .gu-popup { width: 460px; padding: 38px 42px 34px; text-align: center; background: rgba(15,27,41,.97); border: 1px solid rgba(255,255,255,.16); border-radius: 24px; box-shadow: 0 30px 70px rgba(2,6,12,.65); }
+    .gu-lockring { width: 92px; height: 92px; margin: 0 auto 20px; border-radius: 50%; background: rgba(227,154,46,.16); border: 2px solid rgba(242,171,61,.55); display: flex; align-items: center; justify-content: center; color: #f2ab3d; }
+    .gu-lockring svg { width: 44px; height: 44px; }
+    .gu-popup h2 { font-size: 36px; font-weight: 900; }
+    .gu-popup p { font-size: 17px; line-height: 1.55; color: #b9cbdd; font-weight: 600; margin: 14px 0 22px; }
+    .gu-popup p b { color: #f2ab3d; }
+    .gu-starprog { display: flex; justify-content: space-between; font-weight: 800; color: #cfe0ee; margin-bottom: 10px; font-size: 15px; }
+    .gu-popup .gu-btn { width: 100%; height: 58px; font-size: 19px; justify-content: center; margin-top: 26px; }
+    /* missions + garage (dark navy) */
+    .gu-wrap { position: absolute; inset: 0; padding: 22px 52px; overflow-y: auto; }
+    .gu-wrap h1.page { font-size: 44px; font-weight: 900; line-height: 1; }
+    .gu-sub { font-size: 17px; color: #9fb8cc; font-weight: 600; margin-top: 10px; }
+    .gu-coinpill { position: absolute; top: 34px; right: 52px; }
+    .gu-tabs { display: flex; gap: 12px; margin: 18px 0 16px; }
+    .gu-tab { display: flex; align-items: center; gap: 8px; padding: 12px 26px; border-radius: 999px; font-weight: 800; font-size: 16px; background: rgba(18,33,50,.7); border: 1px solid rgba(255,255,255,.16); color: #9fb8cc; cursor: pointer; }
+    .gu-tab.on { background: linear-gradient(180deg, #f2ab3d, #dd8c1d); color: #2a1a05; border-color: transparent; }
+    .gu-tab svg { width: 16px; height: 16px; }
+    .gu-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .gu-m { padding: 13px 18px; min-height: 148px; display: flex; flex-direction: column; cursor: pointer; text-align: left; color: #eef4fa; transition: transform .12s, border-color .12s; }
+    .gu-m:hover { transform: translateY(-2px); border-color: rgba(242,171,61,.6); }
+    .gu-m .type { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; letter-spacing: .2em; color: #f2ab3d; text-transform: uppercase; }
+    .gu-m .type svg { width: 16px; height: 16px; }
+    .gu-m h3 { font-size: 21px; font-weight: 900; margin: 9px 0 6px; line-height: 1.15; }
+    .gu-m p { font-size: 15px; color: #9fb8cc; font-weight: 600; line-height: 1.45; flex: 1; }
+    .gu-m .stats { display: flex; gap: 14px; font-size: 13px; font-weight: 800; color: #cfe0ee; margin: 8px 0; flex-wrap: wrap; }
+    .gu-m .foot { display: flex; justify-content: space-between; align-items: center; }
+    .gu-reward { display: flex; align-items: center; gap: 7px; font-weight: 900; font-size: 17px; }
+    .gu-reward svg { width: 20px; height: 20px; color: #f5b93f; }
+    .gu-m.current { border: 2px solid #f2ab3d; box-shadow: 0 0 0 1px rgba(242,171,61,.35), 0 18px 44px rgba(4,10,18,.45); }
+    .gu-m.locked { opacity: .55; cursor: default; }
+    .gu-m .lock { margin-left: auto; color: #9fb8cc; } .gu-m .lock svg { width: 18px; height: 18px; }
+    .gu-playbtn { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .gu-playbtn svg { width: 24px; height: 24px; }
+    .gu-stars { display: flex; gap: 3px; } .gu-stars svg { width: 20px; height: 20px; color: #f5b93f; } .gu-stars svg.off { color: rgba(255,255,255,.22); }
+    .gu-backrow { display: flex; gap: 14px; margin-top: 14px; }
+    .gu-backrow .gu-btn { height: 48px; padding: 0 30px; font-size: 17px; }
+    .gu-garage-wrap { position: absolute; inset: 0; padding: 34px 52px; display: grid; grid-template-columns: 660px 1fr; gap: 44px; overflow-y: auto; }
+    .gu-garage-wrap h1 { color: #f2ab3d; font-size: 52px; font-weight: 900; line-height: 1; }
+    .gu-showcase { margin-top: 24px; padding: 14px; border-radius: 24px; }
+    .gu-imgwrap { border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, #d7e6f2, #eef3f6); height: 296px; }
+    .gu-imgwrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 62%; display: block; }
+    .gu-carname { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 18px; }
+    .gu-carname h2 { font-size: 36px; font-weight: 900; }
+    .gu-carname .cl { color: #9fb8cc; font-weight: 700; margin-top: 4px; }
+    .gu-paint { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+    .gu-paint .label { font-size: 12px; font-weight: 800; letter-spacing: .22em; color: #9fb8cc; }
+    .gu-sw { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; }
+    .gu-sw.on { border-color: #fff; box-shadow: 0 0 0 3px #f2ab3d; }
+    .gu-upgrades { margin-top: 88px; padding: 24px 28px; align-self: start; }
+    .gu-upgrades h2 { font-size: 28px; font-weight: 900; display: flex; gap: 12px; align-items: center; }
+    .gu-upgrades h2 svg { width: 26px; height: 26px; color: #f2ab3d; }
+    .gu-up { display: flex; align-items: center; gap: 18px; padding: 17px 0; border-bottom: 1px solid rgba(255,255,255,.09); }
+    .gu-up:last-child { border-bottom: none; }
+    .gu-up .ic { width: 56px; height: 56px; border-radius: 16px; background: rgba(227,154,46,.16); display: flex; align-items: center; justify-content: center; color: #f2ab3d; flex: none; }
+    .gu-up .ic svg { width: 28px; height: 28px; }
+    .gu-up .info { flex: 1; } .gu-up .nm { font-size: 20px; font-weight: 900; } .gu-up .nm span { color: #9fb8cc; font-size: 15px; }
+    .gu-up .ds { color: #9fb8cc; font-weight: 600; font-size: 15px; margin: 3px 0 9px; }
+    .gu-pips { display: flex; gap: 5px; } .gu-pips i { width: 30px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.16); } .gu-pips i.on { background: #f2ab3d; }
+    .gu-price { height: 54px; padding: 0 26px; font-size: 18px; justify-content: center; min-width: 128px; }
+    .gu-price.max, .gu-price.cant { background: rgba(255,255,255,.1); color: #9fb8cc; box-shadow: none; }
+    /* pause / result */
+    .gu-center-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 560px; max-width: 92vw; max-height: 94vh; overflow-y: auto; padding: 28px 40px; text-align: center; }
+    .gu-center-panel h1 { font-size: 42px; font-weight: 900; white-space: nowrap; }
+    .gu-center-panel .gu-btn { width: 100%; height: 56px; font-size: 19px; justify-content: center; margin-top: 14px; }
+    .gu-proginfo { margin: 24px 0 8px; text-align: left; }
+    .gu-proginfo .row { display: flex; justify-content: space-between; font-weight: 800; color: #cfe0ee; margin-bottom: 10px; }
+    .gu-bigstars { display: flex; justify-content: center; gap: 10px; margin: 16px 0 2px; }
+    .gu-bigstars svg { width: 56px; height: 56px; color: #f5b93f; filter: drop-shadow(0 8px 18px rgba(245,185,63,.45)); }
+    .gu-bigstars svg.off { color: rgba(255,255,255,.2); filter: none; }
+    .gu-statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 6px; }
+    .gu-stat { padding: 14px; border-radius: 16px; }
+    .gu-stat .v { font-size: 30px; font-weight: 900; }
+    .gu-stat .k { font-size: 13px; font-weight: 800; letter-spacing: .18em; color: #9fb8cc; text-transform: uppercase; margin-top: 4px; }
+    /* HUD */
+    #gu-hud { pointer-events: none; }
+    #gu-hud .gu-objective { position: absolute; top: 26px; left: 30px; padding: 16px 20px; width: 340px; }
+    .gu-objective .row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .gu-pin { width: 42px; height: 42px; border-radius: 12px; background: rgba(227,154,46,.18); display: flex; align-items: center; justify-content: center; color: #f2ab3d; flex: none; }
+    .gu-pin svg { width: 24px; height: 24px; transition: transform .15s linear; }
+    .gu-what { font-size: 20px; font-weight: 800; } .gu-dist { font-size: 15px; color: #9fb8cc; font-weight: 700; }
+    .gu-objective .gu-prog { margin-top: 14px; }
+    .gu-objlabel { font-size: 12px; font-weight: 800; letter-spacing: .22em; color: #9fb8cc; text-transform: uppercase; }
+    .gu-compass { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); width: 430px; max-width: 40vw; padding: 12px 22px; text-align: center; }
+    .gu-compass .dirs { display: flex; justify-content: space-between; font-weight: 900; letter-spacing: .2em; color: #9fb8cc; font-size: 15px; }
+    .gu-compass .dirs b { color: #f2ab3d; }
+    .gu-compass .gate { margin-top: 6px; font-weight: 800; font-size: 16px; }
+    .gu-hud-topright { position: absolute; top: 26px; right: 30px; display: flex; gap: 12px; align-items: center; pointer-events: auto; }
+    .gu-pausebtn { width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+    .gu-pausebtn svg { width: 24px; height: 24px; }
+    .gu-minimap { position: absolute; left: 30px; bottom: 30px; width: 190px; height: 190px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,.25); box-shadow: 0 18px 44px rgba(4,10,18,.45); background: rgba(13,24,38,.8); }
+    .gu-minimap canvas { width: 100%; height: 100%; display: block; }
+    .gu-minimap .n { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-weight: 900; color: #fff; text-shadow: 0 2px 8px #000; }
+    .gu-speed { position: absolute; right: 30px; bottom: 30px; width: 250px; padding: 18px 22px; text-align: center; }
+    .gu-speed .num { font-size: 56px; font-weight: 900; line-height: 1; }
+    .gu-speed .unit { font-size: 14px; font-weight: 800; letter-spacing: .24em; color: #9fb8cc; }
+    .gu-boost { margin-top: 14px; text-align: left; }
+    .gu-boost .blabel { font-size: 12px; font-weight: 800; letter-spacing: .2em; color: #9fb8cc; margin-bottom: 6px; }
+    .gu-hud-controls { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 12px 26px; border-radius: 999px; font-weight: 700; font-size: 15px; color: #cfe0ee; white-space: nowrap; transition: opacity 1s; }
+    .gu-hud-controls b { color: #fff; }
+    /* countdown + toast + fade */
+    #gu-countdown { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; }
+    #gu-countdown.on { display: flex; }
+    #gu-countdown .mission-line { font-size: 30px; font-weight: 900; text-shadow: 0 4px 24px rgba(4,10,18,.7); text-align: center; }
+    #gu-countdown .objective-line { font-size: 19px; font-weight: 700; color: #f5cf6b; text-shadow: 0 2px 14px rgba(4,10,18,.8); margin-top: 8px; }
+    #gu-countdown .count-num { font-size: 150px; font-weight: 900; color: #f2ab3d; text-shadow: 0 10px 44px rgba(4,10,18,.65); line-height: 1.1; }
+    #gu-toast { position: absolute; top: 22px; z-index: 60; left: 50%; transform: translateX(-50%); padding: 14px 28px; border-radius: 999px; font-weight: 800; font-size: 17px; display: none; pointer-events: none; }
+    #gu-toast.on { display: block; }
+    #gu-fade { position: absolute; inset: 0; background: #0b1521; opacity: 0; pointer-events: none; transition: opacity .45s ease; }
+    @media (max-width: 1100px) {
+      .gu-hero { left: 40px; top: 40px; } .gu-hero h1 { font-size: 54px; }
+      .gu-theme-cards { right: 20px; bottom: 20px; } .gu-tcard { width: 150px; } .gu-tcard .thumb { height: 76px; }
+      .gu-grid { grid-template-columns: repeat(2, 1fr); }
+      .gu-garage-wrap { grid-template-columns: 1fr; } .gu-upgrades { margin-top: 10px; }
+      .gu-compass { display: none; }
+    }
+
   </style>
   <script type="importmap">
   {
@@ -218,7 +382,7 @@
       "></div>
     </div>
     <div style="font-size: 15px; font-weight: 500; letter-spacing: 0.5px; margin-bottom: 12px;">
-      Loading terrain vehicle
+      TERRAIN <span style="color:#f2ab3d">VEHICLE</span>
     </div>
     <div id="loader-status" style="font-size: 12px; color: rgba(255, 255, 255, 0.5);">
       Initializing physics…
@@ -229,7 +393,7 @@
     ">
       <div id="loader-bar" style="
         width: 0%; height: 100%; border-radius: 3px;
-        background: rgba(255, 255, 255, 0.7);
+        background: linear-gradient(90deg,#dd8c1d,#f5cf6b);
         transition: width 0.4s ease;
       "></div>
     </div>
@@ -626,9 +790,9 @@ const MAP_THEMES = {
     },
   },
 }
-const activeThemeName = MAP_THEMES[new URLSearchParams(location.search).get('theme')] ?
+let activeThemeName = MAP_THEMES[new URLSearchParams(location.search).get('theme')] ?
   new URLSearchParams(location.search).get('theme') : 'green'
-const activeTheme = MAP_THEMES[activeThemeName]
+let activeTheme = MAP_THEMES[activeThemeName]
 scene.background.set(activeTheme.sky)
 scene.fog.color.set(activeTheme.sky)
 scene.fog.near = activeTheme.fogNear
@@ -3282,23 +3446,994 @@ function updateDustParticles(dt) {
 let lastGroundX = 0, lastGroundZ = 0
 let jumpState = 'ready', jumpTimer = 0, prevSpace = false
 
-function resetCar() {
-  const h = getTerrainHeight(0, 0) + 3
-  chassisBody.setTranslation({ x: 0, y: h, z: 0 }, true)
-  chassisBody.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
+function resetCar() { placeCarAtStart() }
+
+
+/* ═══════════ FULL GAME LAYER: UI + missions + save (v7 design) ═══════════
+   Homepage over the live scene, long checkpoint/treasure/destruction/
+   delivery/ford missions along the dirt road, garage paint+upgrades,
+   localStorage save. Gameplay/physics/scatter code above is untouched;
+   animate() calls gameFrameGate() (menu/pause states) and
+   gameDrivingTick() (mission logic while driving). */
+const GU_THUMBS = {"green": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCADYAYADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD1vFFFFAgopaSgAooopgFFLRSATFFLRQAlFBpKYC0UlFAC0UlGaAFpKKSgBDTCKeTTDQIYRTDT2phqiWJk0ZNJRTELk0UlFAC0ZpKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigC5mlzUWaXdUWNLkmaKj3Uu6iwXJKKj3UheiwXJc0mahL0m+iwrk+aM1Bvo30WC5PmgmoN9G+iwXJS1Jmot1Lup2C5Juo3VFuo3UWC5LupC1RbqN1FguSZpCaZupC1FhXFJppNITSUxBRRRTEFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAP3UbqZRRYdx+6jdTKKLBcdvNJuNJRQIXNGaSigBc0uabRQA7NGabRQA7NJmkooAXNGaSigBc0ZpKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACikZlRSzsFUckk4AoRldQyMGU9CpyDQAtFFFABRRRQAUVyOp+OLaC8NtYIk+xiryM2FyODj1+tSp4ujhjaW9VBGvUpnP4etZurFOzL5Ha51NFc03jOxI3R285XrlsLx+tbtheRX9qlzBnY3r2NEasJu0WZqSexYooorQYUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAEgAkkADqT2rB8MeKLTxHcailmP3dpMEjfP+tTH3vpkH8MVnfFHWbfTPDE9q8koub5TFCkLbSfUk9lx19c4riPhFMLLWUWTcFuI2iG3oDkEZ/L9aiUrNITdj2aiiirGFFFFABRWU2txhSwhJA6neOKa2tgLnyQB6lqy9tT7ga9FYja7j/nmKgbxD8xUSLuxnAGTS9vADoqK5r+3HbpP+AApv9tMes7fnR7eIah468SDQbKGONzHcXLYVyOEUdTnpnt+NcZZeN7+K4SX7R9ogVh5jFyeM9DwQK6q+uLbUYvJvoUuY85CTJuAP41zltpejWfiF4haolvJbeYIWJMe7cQTtPHSsKjcpXTJ5W3oekaRqUGr6fFfWmfKlzjPUEHBFW65mC9hiiWKEokajCogwAPYCnSamI42fLMFGSB6VsqytqO50lFc6mps0SSbXAbpk9aYdaVX2ecA3PBfmq9tEZ0tFc6us88zj/vqq+p+KrXS7dZrqZtpcINpB5P8A+qn7WIHVUVzVl4ltr22SeCdijdMirA1qI9Zz+VL20O4G7RWKNWiP/LQn8KZJrAUEohc/XFL6xS/mA574jtrUu+1htp200oriW3XOGHXf3x+lVPAV1rCSwQQRXE1k0mZJ8fuiMcnJA/SuoTxAjJvS3lIxx8yjP5ms/wAOa4kWnQ2TQt5lum0tn5TycYrKVSlzc3MHs29TsaK5C98T3BmeCzt2ikjb78sZZJBjoDx371DpfizUpVlbUtOjttuNo80f4mtPrNLuB21c94z1620jSLqMzOt5JC6xLEuWViMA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", "desert": "data:image/jpeg;base64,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", "snowfield": "data:image/jpeg;base64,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"}
+const GU_CAR_IMG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAHAAoADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2Giiiu05QooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKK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AKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigD/9k="
+const SAVE_KEY = 'terrain-vehicle-save-v1'
+const THEME_ORDER = ['green', 'desert', 'snowfield']
+const THEME_UNLOCK_STARS = { green: 0, desert: 15, snowfield: 30 }
+const PAINTS = ['#e39a2e', '#b85450', '#4a8a5f', '#4a74a8', '#e8e2d4', '#3a3f45']
+const UPGRADES = {
+  engine: { name: 'Engine', desc: 'Top speed & acceleration', prices: [800, 1400, 2200, 3200, 4500] },
+  tires: { name: 'Tires', desc: 'Better grip on dirt & grass', prices: [600, 1100, 1800, 2600, 3800] },
+  boost: { name: 'Boost', desc: 'Stronger, longer boost', prices: [700, 1200, 2000, 2900, 4200] },
+  armor: { name: 'Armor', desc: 'Less slowdown & damage from crashes', prices: [500, 1000, 1600, 2400, 3500] },
+}
+const MISSION_TEMPLATES = [
+  { type: 'gates', km: 3.0, gates: 10, reward: 600 },
+  { type: 'treasure', km: 3.5, gates: 12, reward: 900, treasure: 30 },
+  { type: 'destruction', km: 4.0, gates: 12, reward: 800, smash: 15 },
+  { type: 'ford', km: 5.0, gates: 14, reward: 1400, fords: 3 },
+  { type: 'delivery', km: 5.5, gates: 14, reward: 1100 },
+  { type: 'treasure', km: 6.5, gates: 16, reward: 1800, treasure: 55 },
+  { type: 'destruction', km: 7.0, gates: 18, reward: 1600, smash: 30 },
+  { type: 'gates', km: 8.0, gates: 20, reward: 2500 },
+]
+const MISSION_NAMES = {
+  green: ['First Dirt Road', 'Flower Meadow Treasure', 'Fence Breaker', 'River Ford Expedition', 'Camp Supplies Delivery', 'Meadow Grand Tour', 'Rock Outcrop Smash', 'The Great Green Traverse'],
+  desert: ['First Sand Track', 'Oasis Treasure', 'Ruin Breaker', 'Desert Ford Expedition', 'Caravan Supplies Delivery', 'Dune Grand Tour', 'Canyon Rock Smash', 'The Great Desert Traverse'],
+  snowfield: ['First Snow Track', 'Frozen Meadow Treasure', 'Ice Shard Breaker', 'Frozen Ford Expedition', 'Winter Camp Delivery', 'Snowfield Grand Tour', 'Ice Rock Smash', 'The Great Snow Traverse'],
+}
+const TYPE_LABEL = { gates: 'Time Trial', treasure: 'Treasure', destruction: 'Destruction', ford: 'River Ford', delivery: 'Delivery' }
+function missionDef(theme, idx) {
+  const t = MISSION_TEMPLATES[idx]
+  return {
+    id: theme + '-' + (idx + 1), theme, idx, name: MISSION_NAMES[theme][idx],
+    type: t.type, km: t.km, gates: t.gates, reward: t.reward,
+    treasure: t.treasure || 0, smash: t.smash || 0, fords: t.fords || 0,
+    routeUnits: Math.round(t.km * 800), targetSec: Math.round(t.km * 100),
+  }
+}
+function objectiveText(m) {
+  if (!m) return 'Free drive — explore the endless map'
+  switch (m.type) {
+    case 'treasure': return `Collect ${m.treasure} treasures along the road`
+    case 'destruction': return `Smash ${m.smash} fences, rocks and crates`
+    case 'ford': return `Cross ${m.fords} river fords on the route`
+    case 'delivery': return 'Deliver the cargo with less than 20% damage'
+    default: return `Pass ${m.gates} checkpoint gates along the road`
+  }
+}
+const defaultSave = () => ({
+  coins: 500, gems: 0, stars: {}, theme: 'green', paint: PAINTS[0],
+  upgrades: { engine: 0, tires: 0, boost: 0, armor: 0 },
+  settings: {}, seenHint: false,
+})
+let save = defaultSave()
+try {
+  const raw = localStorage.getItem(SAVE_KEY)
+  if (raw) save = { ...defaultSave(), ...JSON.parse(raw) }
+} catch (e) { /* private mode etc: play without save */ }
+function persistSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch (e) {} }
+const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0)
+const themeUnlocked = (t) => totalStars() >= THEME_UNLOCK_STARS[t]
+const missionStars = (id) => save.stars[id] || 0
+function currentMissionIdx(theme) {
+  for (let i = 0; i < 8; i++) if (!missionStars(theme + '-' + (i + 1))) return i
+  return 7
+}
+function missionUnlocked(theme, idx) {
+  return themeUnlocked(theme) && (idx === 0 || missionStars(theme + '-' + idx) > 0)
+}
+
+/* ── icons ── */
+const I = {
+  coin: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9" opacity=".35"/><circle cx="12" cy="12" r="6"/></svg>',
+  gem: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 22 9l-10 13L2 9z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l14 8-14 8z"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 21V4m0 1h13l-3 4 3 4H5"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.6 7 .8-5.2 4.8L18.2 21 12 17.5 5.8 21l1.4-6.8L2 9.4l7-.8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>',
+  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zm0 9.5A2.5 2.5 0 1 0 12 6a2.5 2.5 0 0 0 0 5.5z"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 10h-4v10h-6V12H5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>',
+  gauge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/></svg>',
+  tire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2s6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3C9.5 8 10 4.5 12 2z"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 5l-7 7 7 7"/></svg>',
+}
+const starsHtml = (n, big) => `<div class="${big ? 'gu-bigstars' : 'gu-stars'}">${[1, 2, 3].map(i => I.star.replace('<svg', `<svg class="${i <= n ? '' : 'off'}"`)).join('')}</div>`
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+const fmtNum = (n) => n.toLocaleString('en-US')
+
+/* ── DOM ── */
+const uiRoot = document.createElement('div')
+uiRoot.id = 'game-ui'
+uiRoot.innerHTML = `
+<section class="gu-screen" id="gu-home"><div class="gu-shade"></div>
+  <div class="gu-balances">
+    <div class="gu-pill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
+    <div class="gu-pill"><span class="gu-gem-ic">${I.gem}</span><span data-bal="gems"></span></div>
+    <div class="gu-pill"><span class="gu-star-ic">${I.star}</span><span data-bal="stars"></span></div>
+  </div>
+  <div class="gu-hero">
+    <h1>TERRAIN<br><span class="gu-accent">VEHICLE</span></h1>
+    <div class="gu-subtitle">Treasure Expedition — drive the dirt road,<br>find the treasure, beat the clock.</div>
+    <div class="gu-menucol">
+      <button class="gu-btn gu-primary play" id="gu-play">${I.play} PLAY <span class="meta" id="gu-play-meta"></span></button>
+      <button class="gu-btn gu-ghost" id="gu-nav-missions">${I.flag} MISSIONS <span class="meta">24</span></button>
+      <button class="gu-btn gu-ghost" id="gu-nav-garage">${I.wrench} GARAGE</button>
+      <button class="gu-btn gu-ghost" id="gu-nav-settings">${I.gear} SETTINGS</button>
+    </div>
+  </div>
+  <div class="gu-controls-note">WASD / Arrow Keys to drive · Desktop</div>
+  <div class="gu-theme-cards" id="gu-theme-cards"></div>
+  <div class="gu-popup-dim" id="gu-locked-popup"><div class="gu-popup">
+    <div class="gu-lockring">${I.lock}</div>
+    <h2 id="gu-locked-title"></h2><p id="gu-locked-text"></p>
+    <div class="gu-starprog"><span>Your stars</span><span id="gu-locked-progress-label"></span></div>
+    <div class="gu-prog" style="height:10px"><i id="gu-locked-progress-bar"></i></div>
+    <button class="gu-btn gu-primary" id="gu-locked-ok">OK</button>
+  </div></div>
+</section>
+
+<section class="gu-screen" id="gu-missions"><div class="gu-dark"></div>
+  <div class="gu-wrap">
+    <h1 class="page">Select <span class="gu-accent">Mission</span></h1>
+    <div class="gu-sub">Long expeditions along the dirt road — complete missions to unlock new maps and upgrades</div>
+    <div class="gu-pill gu-coinpill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
+    <div class="gu-tabs" id="gu-mission-tabs"></div>
+    <div class="gu-grid" id="gu-mission-grid"></div>
+    <div class="gu-backrow">
+      <button class="gu-btn gu-ghost" data-nav="home">${I.back} Back</button>
+      <button class="gu-btn gu-ghost" id="gu-free-drive">${I.play} Free Drive</button>
+    </div>
+  </div>
+</section>
+
+<section class="gu-screen" id="gu-garage"><div class="gu-dark"></div>
+  <div class="gu-garage-wrap">
+    <div>
+      <h1>Garage</h1>
+      <div class="gu-sub">Paint your SUV and upgrade it for tougher expeditions</div>
+      <div class="gu-showcase gu-card"><div class="gu-imgwrap"><img src="${GU_CAR_IMG}" alt="Expedition SUV"></div></div>
+      <div class="gu-carname"><div><h2>Expedition SUV</h2><div class="cl">Off-Road Class · Level <span id="gu-car-level">1</span></div></div><div id="gu-garage-stars"></div></div>
+      <div class="gu-paint"><span class="label">PAINT</span><span id="gu-paint-swatches" style="display:flex;gap:16px"></span></div>
+      <div class="gu-backrow"><button class="gu-btn gu-ghost" data-nav="home">${I.back} Back</button></div>
+    </div>
+    <div>
+      <div class="gu-pill gu-coinpill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
+      <div class="gu-upgrades gu-card"><h2>${I.wrench} Upgrades</h2><div id="gu-upgrade-list"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="gu-screen" id="gu-hud">
+  <div class="gu-objective gu-panel">
+    <div class="gu-objlabel" id="gu-hud-mission">Mission</div>
+    <div class="row"><div class="gu-pin"><span id="gu-hud-arrow" style="display:flex">${I.arrow}</span></div>
+      <div><div class="gu-what" id="gu-hud-what">Checkpoint</div><div class="gu-dist" id="gu-hud-dist"></div></div></div>
+    <div class="gu-prog"><i id="gu-hud-progress"></i></div>
+  </div>
+  <div class="gu-compass gu-panel">
+    <div class="dirs"><span>W</span><b>N</b><span>E</span><span>S</span></div>
+    <div class="gate" id="gu-hud-gate"></div>
+  </div>
+  <div class="gu-hud-topright">
+    <div class="gu-pill"><span class="gu-coin-ic">${I.coin}</span><span data-bal="coins"></span></div>
+    <div class="gu-pill"><span class="gu-gem-ic">${I.gem}</span><span id="gu-hud-treasure">0</span></div>
+    <button class="gu-btn gu-ghost gu-pausebtn" id="gu-pause-btn" title="Pause (Esc)">${I.pause}</button>
+  </div>
+  <div class="gu-minimap"><canvas id="gu-minimap-canvas" width="190" height="190"></canvas><div class="n">N</div></div>
+  <div class="gu-speed gu-panel">
+    <div class="num" id="gu-hud-speed">0</div><div class="unit">KM/H</div>
+    <div class="gu-boost"><div class="blabel">BOOST · SHIFT</div><div class="gu-prog"><i id="gu-hud-boost"></i></div></div>
+  </div>
+  <div class="gu-hud-controls gu-panel" id="gu-hud-controls"><b>WASD / Arrows</b> Drive &nbsp;·&nbsp; <b>Shift</b> Boost &nbsp;·&nbsp; <b>Space</b> Jump &nbsp;·&nbsp; <b>R</b> Reset &nbsp;·&nbsp; <b>Esc</b> Pause</div>
+</section>
+
+<section class="gu-screen" id="gu-pause"><div class="gu-shade"></div>
+  <div class="gu-center-panel gu-panel">
+    <h1>Paused</h1>
+    <div class="gu-proginfo"><div class="row"><span id="gu-pause-mission"></span><span id="gu-pause-progress-label"></span></div>
+    <div class="gu-prog"><i id="gu-pause-progress"></i></div></div>
+    <button class="gu-btn gu-primary" id="gu-resume">${I.play} Resume</button>
+    <button class="gu-btn gu-ghost" id="gu-restart">${I.restart} Restart Mission</button>
+    <button class="gu-btn gu-ghost" id="gu-pause-settings">${I.gear} Settings</button>
+    <button class="gu-btn gu-ghost" id="gu-pause-home">${I.home} Main Menu</button>
+  </div>
+</section>
+
+<section class="gu-screen" id="gu-result"><div class="gu-shade"></div>
+  <div class="gu-center-panel gu-panel">
+    <h1>Mission <span class="gu-accent">Complete!</span></h1>
+    <div id="gu-result-stars"></div>
+    <div class="gu-statgrid">
+      <div class="gu-stat gu-card"><div class="v" id="gu-result-time"></div><div class="k">Time</div></div>
+      <div class="gu-stat gu-card"><div class="v" id="gu-result-route"></div><div class="k">Route</div></div>
+      <div class="gu-stat gu-card"><div class="v" id="gu-result-objective"></div><div class="k" id="gu-result-objective-label">Objective</div></div>
+      <div class="gu-stat gu-card"><div class="v" id="gu-result-coins"></div><div class="k">Coins Earned</div></div>
+    </div>
+    <button class="gu-btn gu-primary" id="gu-result-next">${I.play} <span id="gu-result-next-label">Next Mission</span></button>
+    <button class="gu-btn gu-ghost" id="gu-result-replay">${I.restart} Replay</button>
+    <button class="gu-btn gu-ghost" id="gu-result-home">${I.home} Main Menu</button>
+  </div>
+</section>
+
+<div id="gu-countdown"><div class="mission-line" id="gu-count-mission"></div><div class="objective-line" id="gu-count-objective"></div><div class="count-num" id="gu-count-num">3</div></div>
+<div id="gu-toast" class="gu-panel"></div>
+<div id="gu-fade"></div>`
+document.body.appendChild(uiRoot)
+const $ = (id) => document.getElementById(id)
+const screens = { home: $('gu-home'), missions: $('gu-missions'), garage: $('gu-garage'), hud: $('gu-hud'), pause: $('gu-pause'), result: $('gu-result') }
+let gameState = 'home' // home|missions|garage|countdown|driving|paused|result
+let selectedTheme = THEME_ORDER.includes(save.theme) && themeUnlocked(save.theme) ? save.theme : 'green'
+let missionTabTheme = selectedTheme
+function showScreen(name) {
+  for (const [k, el] of Object.entries(screens)) el.classList.toggle('on', k === name)
+}
+function refreshBalances() {
+  uiRoot.querySelectorAll('[data-bal="coins"]').forEach(e => e.textContent = fmtNum(save.coins))
+  uiRoot.querySelectorAll('[data-bal="gems"]').forEach(e => e.textContent = fmtNum(save.gems))
+  uiRoot.querySelectorAll('[data-bal="stars"]').forEach(e => e.textContent = `${totalStars()} / 72`)
+  const m = missionDef(selectedTheme, currentMissionIdx(selectedTheme))
+  $('gu-play-meta').textContent = `Mission ${m.idx + 1} · ${m.km.toFixed(1)} km`
+}
+let toastTimer = null
+function toast(msg, ms = 3200) {
+  const t = $('gu-toast'); t.textContent = msg; t.classList.add('on')
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms)
+}
+
+/* ── theme switching (live scene) ── */
+function applyTheme(name, rebuildScatter = true) {
+  if (!MAP_THEMES[name] || name === activeThemeName && rebuildScatter === false) { selectedTheme = name; return }
+  activeThemeName = name
+  activeTheme = MAP_THEMES[name]
+  selectedTheme = name
+  const t = activeTheme, b = t.biome
+  Object.assign(biomeSettings, b)
+  scene.background.set(t.sky); scene.fog.color.set(t.sky)
+  scene.fog.near = t.fogNear; scene.fog.far = t.fogFar
+  fogSettings.color = t.sky; fogSettings.near = t.fogNear; fogSettings.far = t.fogFar
+  renderer.toneMappingExposure = t.exposure
+  ambientLight.color.set(t.ambient); ambientLight.intensity = t.ambientIntensity
+  redAmbient.color.set(t.fill); redAmbient.intensity = t.fillIntensity
+  shadowRedFill.color.set(t.hemiSky); shadowRedFill.groundColor.set(t.hemiGround); shadowRedFill.intensity = t.hemiIntensity
+  dirLight.color.set(t.sun); dirLight.intensity = t.sunIntensity
+  waterLevel.value = b.waterLevel; sandEnd.value = b.sandEnd; dirtEnd.value = b.dirtEnd; transitionWidth.value = b.transitionWidth
+  sandColor1.value.set(b.sandColor1); sandColor2.value.set(b.sandColor2)
+  dirtColor1.value.set(b.dirtColor1); dirtColor2.value.set(b.dirtColor2)
+  grassColor1.value.set(b.grassColor1); grassColor2.value.set(b.grassColor2)
+  waterColor.value.set(b.waterColor); waterColorDeep.value.set(b.waterColorDeep)
+  rockColor1.value.set(b.rockColor1); rockColor2.value.set(b.rockColor2); capColor.value.set(b.capColor)
+  roadColor.value.set(b.roadColor); roadTrackColor.value.set(b.roadTrackColor); roadEdgeColor.value.set(b.roadEdgeColor)
+  soilAmount.value = b.soilAmount ?? 0.5; rippleAmount.value = b.rippleAmount ?? 0
+  strataAmount.value = b.strataAmount ?? 0.5; bumpAmount.value = b.bumpAmount ?? 0.5; glossAmount.value = b.glossAmount ?? 0.3
+  waterMesh.position.y = b.waterLevel
+  dustSettings.colorR = t.dust[0]; dustSettings.colorG = t.dust[1]; dustSettings.colorB = t.dust[2]
+  dustSettings.colorR2 = t.dust2[0]; dustSettings.colorG2 = t.dust2[1]; dustSettings.colorB2 = t.dust2[2]
+  windSettings.colorR = t.wind[0]; windSettings.colorG = t.wind[1]; windSettings.colorB = t.wind[2]
+  windDustMat.color.setRGB(t.wind[0], t.wind[1], t.wind[2])
+  for (const sp of cloudSprites) sp.material.color.set(t.cloud)
+  sunGlow.material.color.set(t.sun)
+  rockMats.forEach((m, i) => m.color.set(t.scatter.rock[i]))
+  bushMats.forEach((m, i) => m.color.set(t.scatter.bush[i]))
+  ruinMats.forEach((m, i) => m.color.set(t.scatter.ruin[i]))
+  tumbleMat.color.set(t.decor.dead)
+  if (rebuildScatter) {
+    // Remove every cell first (colliders included), then drop the
+    // theme-colored cached geometries so they rebuild in new colors.
+    for (const key of [...scatterCells.keys()]) removeCell(key)
+    for (const g of _decorGeoCache) g.dispose()
+    _decorGeoCache.clear()
+    for (const k of Object.keys(_decorVariants)) _decorVariants[k] = Array.isArray(_decorVariants[k]) ? [] : null
+    _bushGeoCache.length = 0
+    _structVariants.small.length = 0; _structVariants.large.length = 0
+    _lastScatterCX = null; _lastScatterCZ = null
+    updateScatter(chassisPos.x, chassisPos.z)
+    while (_scatterBuildQueue.length > 0 && scatterCells.size < 130) tickScatterBuild()
+  }
+  save.theme = name; persistSave()
+  renderThemeCards(); refreshBalances()
+}
+function renderThemeCards() {
+  $('gu-theme-cards').innerHTML = THEME_ORDER.map(name => {
+    const locked = !themeUnlocked(name)
+    return `<button class="gu-tcard ${name === selectedTheme ? 'on' : ''}" data-theme="${name}">
+      <div class="thumb"><img src="${GU_THUMBS[name]}" alt="${MAP_THEMES[name].label}"></div>
+      <div class="tlabel"><span>${MAP_THEMES[name].label}</span>${locked ? I.lock : name === selectedTheme ? '<span class="dot"></span>' : ''}</div>
+    </button>`
+  }).join('')
+  $('gu-theme-cards').querySelectorAll('[data-theme]').forEach(card => {
+    card.addEventListener('click', () => {
+      const name = card.dataset.theme
+      if (!themeUnlocked(name)) { showLockedPopup(name); return }
+      if (name !== activeThemeName) applyTheme(name)
+      else { selectedTheme = name; renderThemeCards(); refreshBalances() }
+    })
+  })
+}
+function showLockedPopup(name) {
+  const need = THEME_UNLOCK_STARS[name]
+  $('gu-locked-title').textContent = `${MAP_THEMES[name].label} is locked`
+  $('gu-locked-text').innerHTML = `This map is still locked. Earn <b>${need} stars</b> in missions to unlock the ${MAP_THEMES[name].label} map.`
+  $('gu-locked-progress-label').textContent = `${totalStars()} / ${need} stars`
+  $('gu-locked-progress-bar').style.width = Math.min(100, totalStars() / need * 100) + '%'
+  $('gu-locked-popup').classList.add('show')
+}
+$('gu-locked-ok').addEventListener('click', () => $('gu-locked-popup').classList.remove('show'))
+
+/* ── missions screen ── */
+function renderMissions() {
+  $('gu-mission-tabs').innerHTML = THEME_ORDER.map(name => {
+    const locked = !themeUnlocked(name)
+    return `<button class="gu-tab ${name === missionTabTheme ? 'on' : ''}" data-tab="${name}">${locked ? I.lock : ''}${MAP_THEMES[name].label}</button>`
+  }).join('')
+  $('gu-mission-tabs').querySelectorAll('[data-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const name = tab.dataset.tab
+      if (!themeUnlocked(name)) { toast(`${MAP_THEMES[name].label} is locked — earn ${THEME_UNLOCK_STARS[name]} stars to unlock`); return }
+      missionTabTheme = name; renderMissions()
+    })
+  })
+  const cur = currentMissionIdx(missionTabTheme)
+  $('gu-mission-grid').innerHTML = Array.from({ length: 8 }, (_, i) => {
+    const m = missionDef(missionTabTheme, i)
+    const locked = !missionUnlocked(missionTabTheme, i)
+    const st = missionStars(m.id)
+    return `<button class="gu-m gu-card ${i === cur && !locked ? 'current' : ''} ${locked ? 'locked' : ''}" data-mission="${i}">
+      <div class="type">${I.flag} ${TYPE_LABEL[m.type]} ${locked ? `<span class="lock">${I.lock}</span>` : ''}</div>
+      <h3>${i + 1}. ${m.name}</h3><p>${objectiveText(m)}</p>
+      <div class="stats"><span>${m.km.toFixed(1)} km</span><span>${m.gates} gates</span><span>${fmtTime(m.targetSec)}</span>${m.treasure ? `<span>${m.treasure} treasure</span>` : ''}</div>
+      <div class="foot">${starsHtml(st)}<span class="gu-reward">${I.coin} ${fmtNum(m.reward)}</span>${i === cur && !locked ? `<span class="gu-playbtn gu-primary">${I.play}</span>` : ''}</div>
+    </button>`
+  }).join('')
+  $('gu-mission-grid').querySelectorAll('[data-mission]').forEach(card => {
+    card.addEventListener('click', () => {
+      const i = +card.dataset.mission
+      if (!missionUnlocked(missionTabTheme, i)) { toast('Complete the previous mission to unlock this one'); return }
+      startMission(missionTabTheme, i)
+    })
+  })
+  refreshBalances()
+}
+
+/* ── garage: paint + upgrades ── */
+const paintMats = []
+chassisModel.traverse(c => {
+  if (c.isMesh && c.material && c.material.color) {
+    const hex = '#' + c.material.color.getHexString()
+    if (hex === '#e39a2e') paintMats.push({ mat: c.material, shade: 1 })
+    else if (hex === '#c9821f') paintMats.push({ mat: c.material, shade: 0.82 })
+    else if (hex === '#a86a18') paintMats.push({ mat: c.material, shade: 0.68 })
+  }
+})
+function applyPaint(hex) {
+  const base = new THREE.Color(hex)
+  for (const p of paintMats) p.mat.color.copy(base).multiplyScalar(p.shade)
+  const img = document.querySelector('.gu-imgwrap img')
+  if (img) img.style.filter = { '#e39a2e': 'none', '#b85450': 'hue-rotate(-32deg) saturate(.85)', '#4a8a5f': 'hue-rotate(62deg) saturate(.8)', '#4a74a8': 'hue-rotate(168deg) saturate(.75)', '#e8e2d4': 'saturate(.12) brightness(1.25)', '#3a3f45': 'saturate(.1) brightness(.55)' }[hex] || 'none'
+  save.paint = hex; persistSave(); renderGarage()
+}
+const baseCar = { acceleration: carSettings.acceleration, maxSpeed: carSettings.maxSpeed, grip: carSettings.grip, boostMultiplier: carSettings.boostMultiplier }
+function applyUpgrades() {
+  const u = save.upgrades
+  carSettings.acceleration = baseCar.acceleration * (1 + u.engine * 0.12)
+  carSettings.maxSpeed = baseCar.maxSpeed * (1 + u.engine * 0.06)
+  carSettings.grip = baseCar.grip * (1 + u.tires * 0.15)
+  carSettings.boostMultiplier = baseCar.boostMultiplier * (1 + u.boost * 0.12)
+}
+const UPGRADE_ICONS = { engine: 'gauge', tires: 'tire', boost: 'flame', armor: 'shield' }
+function renderGarage() {
+  $('gu-paint-swatches').innerHTML = PAINTS.map(c =>
+    `<button class="gu-sw ${save.paint === c ? 'on' : ''}" data-paint="${c}" style="background:${c}" title="Paint"></button>`).join('')
+  $('gu-paint-swatches').querySelectorAll('[data-paint]').forEach(sw =>
+    sw.addEventListener('click', () => applyPaint(sw.dataset.paint)))
+  const totalLv = Object.values(save.upgrades).reduce((a, b) => a + b, 0)
+  $('gu-car-level').textContent = 1 + Math.floor(totalLv / 4)
+  $('gu-garage-stars').innerHTML = starsHtml(Math.min(3, Math.floor(totalStars() / 8)))
+  $('gu-upgrade-list').innerHTML = Object.entries(UPGRADES).map(([key, u]) => {
+    const lv = save.upgrades[key]
+    const price = lv >= 5 ? null : u.prices[lv]
+    const cant = price !== null && save.coins < price
+    return `<div class="gu-up">
+      <div class="ic">${I[UPGRADE_ICONS[key]]}</div>
+      <div class="info"><div class="nm">${u.name} <span>Lv.${lv + 1}</span></div><div class="ds">${u.desc}</div>
+      <div class="gu-pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
+      <button class="gu-btn gu-primary gu-price ${price === null ? 'max' : cant ? 'cant' : ''}" data-upgrade="${key}">${price === null ? 'MAX' : `${I.coin} ${fmtNum(price)}`}</button>
+    </div>`
+  }).join('')
+  $('gu-upgrade-list').querySelectorAll('[data-upgrade]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.upgrade, lv = save.upgrades[key]
+      if (lv >= 5) return
+      const price = UPGRADES[key].prices[lv]
+      if (save.coins < price) { toast('Not enough coins — complete missions to earn more'); return }
+      save.coins -= price; save.upgrades[key]++
+      persistSave(); applyUpgrades(); renderGarage(); refreshBalances()
+      toast(`${UPGRADES[key].name} upgraded to Lv.${save.upgrades[key] + 1}`)
+    })
+  })
+  refreshBalances()
+}
+
+/* ── settings integration ── */
+function openSettings() {
+  panelOpen = true
+  panelEl.classList.remove('hidden')
+}
+function closeSettings() {
+  panelOpen = false
+  panelEl.classList.add('hidden')
+  save.settings = {
+    car: { steer: carSettings.steer, jumpForce: carSettings.jumpForce, flipForce: carSettings.flipForce },
+    camera: { ...cameraSettings }, shadows: shadowSettings.enabled,
+  }
+  persistSave()
+}
+closeBtn.addEventListener('click', closeSettings)
+{
+  const resetRow = document.createElement('div')
+  resetRow.style.cssText = 'padding:12px;border-top:1px solid rgba(255,255,255,0.07)'
+  resetRow.innerHTML = '<button id="gu-reset-progress" style="width:100%;padding:10px;border-radius:10px;border:1px solid rgba(220,90,90,.5);background:rgba(160,50,50,.18);color:#f0b0b0;font-weight:700;cursor:pointer;font-family:Inter,sans-serif">Reset all progress</button>'
+  scrollEl.appendChild(resetRow)
+  resetRow.querySelector('#gu-reset-progress').addEventListener('click', () => {
+    if (!confirm('Reset all progress? Coins, stars, upgrades and unlocks will be cleared.')) return
+    save = defaultSave(); persistSave()
+    selectedTheme = 'green'; missionTabTheme = 'green'
+    applyTheme('green'); applyPaint(save.paint); applyUpgrades()
+    renderMissions(); renderGarage(); refreshBalances(); goHome()
+    toast('Progress reset')
+  })
+  const s = save.settings || {}
+  if (s.car) Object.assign(carSettings, s.car)
+  if (s.camera) Object.assign(cameraSettings, s.camera)
+  if (s.shadows === false) { shadowSettings.enabled = false; dirLight.castShadow = false }
+}
+
+/* ── mission runtime ── */
+let activeMission = null
+let run = null // per-run state
+let boostStamina = 100
+let destroyedThisRun = 0
+const _origDestroyObject = destroyObject
+destroyObject = function (handle, impactVel) {
+  destroyedThisRun++
+  if (run) run.smashed++
+  _origDestroyObject(handle, impactVel)
+}
+function gameBoostAvailable() { return boostStamina > 1 }
+
+// Pooled gate visuals (next 3 gates): two posts + top banner, no colliders.
+const gateGroup = new THREE.Group(); scene.add(gateGroup)
+const gatePool = []
+{
+  const postGeo = new THREE.CylinderGeometry(0.16, 0.2, 5.2, 8)
+  const bannerGeo = new THREE.BoxGeometry(9.6, 1.1, 0.18)
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.Group()
+    const mat = new THREE.MeshStandardMaterial({ color: i === 0 ? '#f2ab3d' : '#8a97a5', roughness: 0.6, emissive: i === 0 ? '#7a4d08' : '#000000' })
+    const bannerMat = new THREE.MeshStandardMaterial({ color: i === 0 ? '#e39a2e' : '#5d6b7a', roughness: 0.7 })
+    for (const sx of [-4.6, 4.6]) {
+      const post = new THREE.Mesh(postGeo, mat); post.position.set(sx, 2.6, 0); post.castShadow = true; g.add(post)
+    }
+    const banner = new THREE.Mesh(bannerGeo, bannerMat); banner.position.y = 5.0; banner.castShadow = true; g.add(banner)
+    g.visible = false; gateGroup.add(g); gatePool.push(g)
+  }
+}
+// Pooled treasures (gold chest-ish: box + lid + gem), collected by proximity.
+const treasureGroup = new THREE.Group(); scene.add(treasureGroup)
+const treasurePool = []
+{
+  const boxGeo = new THREE.BoxGeometry(0.9, 0.55, 0.65)
+  const lidGeo = new THREE.BoxGeometry(0.98, 0.22, 0.72)
+  const gemGeo = new THREE.OctahedronGeometry(0.22)
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#c98f1f', roughness: 0.35, metalness: 0.65 })
+  const lidMat = new THREE.MeshStandardMaterial({ color: '#8a5a1e', roughness: 0.5, metalness: 0.4 })
+  const gemMat = new THREE.MeshStandardMaterial({ color: '#5fd4e6', roughness: 0.15, metalness: 0.2, emissive: '#14505c' })
+  for (let i = 0; i < 20; i++) {
+    const g = new THREE.Group()
+    const b = new THREE.Mesh(boxGeo, goldMat); b.castShadow = true; g.add(b)
+    const l = new THREE.Mesh(lidGeo, lidMat); l.position.y = 0.36; g.add(l)
+    const gem = new THREE.Mesh(gemGeo, gemMat); gem.position.y = 0.85; g.add(gem)
+    g.visible = false; treasureGroup.add(g); treasurePool.push(g)
+  }
+}
+// Mission crates for destruction missions (real destructible colliders).
+const missionCrates = []
+const crateGeo = new THREE.BoxGeometry(1.25, 1.25, 1.25)
+const crateMat = new THREE.MeshStandardMaterial({ color: '#9a6b3f', roughness: 0.85 })
+function clearMissionObjects() {
+  for (const g of gatePool) g.visible = false
+  for (const t of treasurePool) t.visible = false
+  for (const mesh of missionCrates) {
+    if (mesh.parent) mesh.parent.remove(mesh)
+  }
+  missionCrates.length = 0
+  const handles = _cellColliderHandles.get('mission')
+  if (handles) {
+    for (const handle of [...handles]) {
+      const info = destructibleMap.get(handle)
+      if (info) {
+        try { physicsWorld.removeCollider(info.collider, false) } catch (e) {}
+        try { physicsWorld.removeRigidBody(info.body) } catch (e) {}
+        destructibleMap.delete(handle)
+      }
+    }
+    _cellColliderHandles.delete('mission')
+  }
+}
+function gatePos(m, i) {
+  const z = -((i + 1) / m.gates) * m.routeUnits
+  return { x: roadCenterX(z), z }
+}
+function placeCarAtStart() {
+  const h = getTerrainHeight(roadCenterX(0), 0) + 1.6
+  chassisBody.setTranslation({ x: roadCenterX(0), y: h, z: 0 }, true)
+  // Face -Z along the road (forward +X rotated +90° about Y)
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+  chassisBody.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true)
   chassisBody.setLinvel({ x: 0, y: 0, z: 0 }, true)
   chassisBody.setAngvel({ x: 0, y: 0, z: 0 }, true)
   wheelSpins.fill(0)
+  const p = chassisBody.translation()
+  chassisPos.set(p.x, p.y, p.z); chassisQuat.copy(q)
+  chassisGroup.position.copy(chassisPos); chassisGroup.quaternion.copy(q)
+  camera.position.set(chassisPos.x + 3.5, chassisPos.y + 4.2, chassisPos.z + 11)
+  camera.lookAt(chassisPos.x, chassisPos.y + 1, chassisPos.z - 14)
+  _lastScatterCX = null; _lastScatterCZ = null
+  updateScatter(chassisPos.x, chassisPos.z)
+}
+function fadeThrough(midFn) {
+  const f = $('gu-fade'); f.style.opacity = '1'
+  setTimeout(() => { midFn(); f.style.opacity = '0' }, 470)
+}
+function startMission(theme, idx) {
+  if (theme !== activeThemeName) applyTheme(theme)
+  activeMission = missionDef(theme, idx)
+  beginRun()
+}
+function startFreeDrive() {
+  activeMission = null
+  beginRun()
+}
+function beginRun() {
+  fadeThrough(() => {
+    clearMissionObjects()
+    placeCarAtStart()
+    destroyedThisRun = 0
+    boostStamina = 100
+    const m = activeMission
+    run = {
+      mission: m, time: 0, gate: 0, extraGates: 0, treasures: [], treasureGot: 0,
+      smashed: 0, fords: 0, wasInWater: false, damage: 0, prevSpeed: 0, finished: false,
+      countdown: 3.2, countdownEnd: performance.now() + 3200, hintUntil: performance.now() + (save.seenHint ? 6000 : 14000),
+    }
+    if (m && m.treasure) {
+      const placed = Math.ceil(m.treasure * 1.6)
+      for (let i = 0; i < placed; i++) {
+        const z = -120 - (i / placed) * (m.routeUnits - 160)
+        const off = Math.sin(i * 2.7) * 5.5
+        run.treasures.push({ x: roadCenterX(z) + off, z, got: false })
+      }
+    }
+    if (m && m.type === 'destruction') spawnMissionCrates(m)
+    gameState = 'countdown'
+    showScreen('hud')
+    $('gu-count-mission').textContent = m ? `Mission ${m.idx + 1} · ${m.name}` : 'Free Drive'
+    $('gu-count-objective').textContent = objectiveText(m) + (m ? ` · ${m.km.toFixed(1)} km` : '')
+    $('gu-countdown').classList.add('on')
+    $('gu-hud-controls').style.opacity = '1'
+    if (!save.seenHint) { save.seenHint = true; persistSave() }
+    updateGateVisuals(); updateTreasureVisuals(); refreshBalances(); updateHud(0, false, true)
+  })
+}
+function spawnMissionCrates(m) {
+  // Predetermined spots only; meshes/colliders stream in near the car
+  // (updateMissionCrates) so a long destruction route never spawns
+  // dozens of colliders at once.
+  const count = Math.ceil(m.smash * 1.8)
+  run.crateSpots = []
+  for (let i = 0; i < count; i++) {
+    const z = -140 - (i / count) * (m.routeUnits - 200)
+    const off = (i % 2 === 0 ? 1 : -1) * (4.2 + (i % 3))
+    run.crateSpots.push({ x: roadCenterX(z) + off, z, mesh: null, done: false })
+  }
+  updateMissionCrates()
+}
+function updateMissionCrates() {
+  if (!run || !run.crateSpots) return
+  for (const spot of run.crateSpots) {
+    const dz = spot.z - chassisPos.z
+    if (!spot.mesh && !spot.done && dz < 60 && dz > -240) {
+      const y = getTerrainHeight(spot.x, spot.z) + GROUND_Y_OFFSET
+      const mesh = new THREE.Mesh(crateGeo, crateMat)
+      mesh.position.set(spot.x, y + 0.62, spot.z)
+      mesh.rotation.y = spot.z * 0.01
+      mesh.castShadow = true; mesh.receiveShadow = true
+      scene.add(mesh); missionCrates.push(mesh); spot.mesh = mesh
+      addDestructibleCollider(mesh, 'mission', 0.62, 0.62, 0.62, false)
+    } else if (spot.mesh && dz > 90) {
+      // Behind the car: remove mesh + collider (destroyed ones already gone)
+      if (spot.mesh.parent) spot.mesh.parent.remove(spot.mesh)
+      for (const [handle, info] of [...destructibleMap]) {
+        if (info.mesh === spot.mesh) {
+          try { physicsWorld.removeCollider(info.collider, false) } catch (e) {}
+          try { physicsWorld.removeRigidBody(info.body) } catch (e) {}
+          destructibleMap.delete(handle)
+          _cellColliderHandles.get('mission')?.delete(handle)
+        }
+      }
+      spot.mesh = null; spot.done = true
+    }
+  }
+}
+function totalGates() { return activeMission ? activeMission.gates + (run ? run.extraGates : 0) : 0 }
+function nextGateTarget() {
+  if (!activeMission || !run || run.gate >= totalGates()) return null
+  const m = activeMission
+  if (run.gate < m.gates) return gatePos(m, run.gate)
+  const z = -m.routeUnits - (run.gate - m.gates + 1) * 320
+  return { x: roadCenterX(z), z }
+}
+function updateGateVisuals() {
+  for (let i = 0; i < gatePool.length; i++) {
+    const g = gatePool[i]
+    if (!activeMission || !run) { g.visible = false; continue }
+    const savedGate = run.gate
+    run.gate = savedGate + i
+    const target = nextGateTarget()
+    run.gate = savedGate
+    if (!target || Math.abs(target.z - chassisPos.z) > 320) { g.visible = false; continue }
+    const y = getTerrainHeight(target.x, target.z) + GROUND_Y_OFFSET
+    const dz = 6
+    const heading = Math.atan2(roadCenterX(target.z - dz) - roadCenterX(target.z + dz), -2 * dz)
+    g.position.set(target.x, y, target.z)
+    g.rotation.y = heading
+    g.visible = true
+  }
+}
+function updateTreasureVisuals() {
+  let slot = 0
+  if (run && run.treasures.length) {
+    for (const t of run.treasures) {
+      if (t.got || Math.abs(t.z - chassisPos.z) > 240 || slot >= treasurePool.length) continue
+      const mesh = treasurePool[slot++]
+      mesh.position.set(t.x, getTerrainHeight(t.x, t.z) + GROUND_Y_OFFSET + 0.55, t.z)
+      mesh.rotation.y = performance.now() * 0.001 + t.z
+      mesh.visible = true
+    }
+  }
+  for (; slot < treasurePool.length; slot++) treasurePool[slot].visible = false
+}
+function objectiveMet() {
+  const m = activeMission
+  if (!m || !run) return true
+  switch (m.type) {
+    case 'treasure': return run.treasureGot >= m.treasure
+    case 'destruction': return run.smashed >= m.smash
+    case 'ford': return run.fords >= m.fords
+    default: return true
+  }
+}
+function objectiveProgress() {
+  const m = activeMission
+  if (!m || !run) return { label: 'Free drive', frac: 0 }
+  switch (m.type) {
+    case 'treasure': return { label: `Treasure ${run.treasureGot}/${m.treasure}`, frac: run.treasureGot / m.treasure }
+    case 'destruction': return { label: `Smashed ${run.smashed}/${m.smash}`, frac: run.smashed / m.smash }
+    case 'ford': return { label: `Fords ${run.fords}/${m.fords}`, frac: run.fords / m.fords }
+    case 'delivery': return { label: `Cargo damage ${Math.round(run.damage)}%`, frac: 1 - run.damage / 100 }
+    default: return { label: `Gate ${Math.min(run.gate + 1, totalGates())}/${totalGates()}`, frac: run.gate / totalGates() }
+  }
+}
+function calcStars(m, timeSec, damage) {
+  if (m.type === 'delivery') {
+    if (damage < 20 && timeSec <= m.targetSec * 1.2) return 3
+    if (damage < 45) return 2
+    return 1
+  }
+  if (timeSec <= m.targetSec) return 3
+  if (timeSec <= m.targetSec * 1.4) return 2
+  return 1
+}
+function finishMission() {
+  const m = activeMission
+  if (!m || !run || run.finished) return
+  run.finished = true
+  const stars = calcStars(m, run.time, run.damage)
+  const prevStars = missionStars(m.id)
+  const coinsEarned = m.reward + run.treasureGot * 10
+  save.coins += coinsEarned
+  if (stars > prevStars) save.stars[m.id] = stars
+  if (stars === 3 && prevStars < 3) save.gems += 2
+  persistSave()
+  gameState = 'result'
+  $('gu-countdown').classList.remove('on')
+  showScreen('result')
+  $('gu-result-stars').innerHTML = starsHtml(stars, true)
+  $('gu-result-time').textContent = fmtTime(run.time)
+  $('gu-result-route').textContent = m.km.toFixed(1) + ' km'
+  const op = objectiveProgress()
+  $('gu-result-objective').textContent = m.type === 'delivery' ? Math.round(run.damage) + '%' : op.label.split(' ').slice(1).join(' ') || `${totalGates()}/${totalGates()}`
+  $('gu-result-objective-label').textContent = m.type === 'delivery' ? 'Cargo Damage' : TYPE_LABEL[m.type]
+  $('gu-result-coins').textContent = '+' + fmtNum(coinsEarned)
+  $('gu-result-next-label').textContent = m.idx < 7 ? `Next: ${MISSION_NAMES[m.theme][m.idx + 1]}` : 'Back to Missions'
+  refreshBalances()
+  const newly = THEME_ORDER.filter(t => t !== 'green' && totalStars() >= THEME_UNLOCK_STARS[t] && prevStars === 0)
+  if (newly.length) setTimeout(() => toast(`${MAP_THEMES[newly[0]].label} map unlocked!`, 4500), 600)
+  clearMissionObjects()
+}
+function goHome() {
+  fadeThrough(() => {
+    clearMissionObjects()
+    activeMission = null; run = null
+    placeCarAtStart()
+    gameState = 'home'
+    showScreen('home')
+    renderThemeCards(); refreshBalances()
+  })
+}
+function pauseGame() {
+  if (gameState !== 'driving') return
+  gameState = 'paused'
+  showScreen('pause')
+  const m = activeMission
+  $('gu-pause-mission').textContent = m ? `Mission ${m.idx + 1} · ${m.name}` : 'Free Drive'
+  const frac = m && run ? run.gate / totalGates() : 0
+  $('gu-pause-progress').style.width = (frac * 100) + '%'
+  $('gu-pause-progress-label').textContent = m && run ? `Gate ${run.gate}/${totalGates()} · ${fmtTime(run.time)}` : ''
+}
+function resumeGame() {
+  if (gameState !== 'paused') return
+  gameState = 'driving'
+  showScreen('hud')
+}
+
+/* ── HUD + minimap ── */
+const minimapCtx = $('gu-minimap-canvas').getContext('2d')
+function drawMinimap() {
+  const c = minimapCtx, S = 190, cx = S / 2, cy = S / 2, scale = 0.55 // px per unit
+  c.clearRect(0, 0, S, S)
+  c.fillStyle = activeThemeName === 'desert' ? '#c9a05e' : activeThemeName === 'snowfield' ? '#dfe9f2' : '#5d7f45'
+  c.fillRect(0, 0, S, S)
+  // road polyline around the car
+  c.strokeStyle = activeThemeName === 'snowfield' ? '#9db8cc' : '#8a6a48'
+  c.lineWidth = 7; c.lineCap = 'round'; c.beginPath()
+  for (let dz = -190; dz <= 190; dz += 14) {
+    const z = chassisPos.z + dz
+    const x = cx + (roadCenterX(z) - chassisPos.x) * scale
+    const y = cy + dz * scale
+    if (dz === -190) c.moveTo(x, y); else c.lineTo(x, y)
+  }
+  c.stroke()
+  const target = nextGateTarget()
+  if (target) {
+    const gx = cx + (target.x - chassisPos.x) * scale
+    const gy = cy + (target.z - chassisPos.z) * scale
+    if (gx > -10 && gx < S + 10 && gy > -10 && gy < S + 10) {
+      c.fillStyle = '#f2ab3d'; c.beginPath(); c.arc(gx, gy, 7, 0, Math.PI * 2); c.fill()
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke()
+    }
+  }
+  // car arrow (heading from forward vector)
+  const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(chassisQuat)
+  const ang = Math.atan2(fwd.x, -fwd.z)
+  c.save(); c.translate(cx, cy); c.rotate(ang)
+  c.fillStyle = '#fff'; c.strokeStyle = '#22303f'; c.lineWidth = 1.5
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 9); c.lineTo(0, 4); c.lineTo(-7, 9); c.closePath(); c.fill(); c.stroke()
+  c.restore()
+}
+let hudLastUpdate = 0
+function updateHud(speed, boosting, force = false) {
+  const now = performance.now()
+  if (!force && now - hudLastUpdate < 100) return
+  hudLastUpdate = now
+  const m = activeMission
+  $('gu-hud-speed').textContent = Math.round(speed * 3.6)
+  $('gu-hud-boost').style.width = boostStamina + '%'
+  $('gu-hud-treasure').textContent = run ? run.treasureGot : 0
+  if (m && run) {
+    $('gu-hud-mission').textContent = `Mission ${m.idx + 1} · ${m.name}`
+    const target = nextGateTarget()
+    const op = objectiveProgress()
+    if (target) {
+      const dist = Math.hypot(target.x - chassisPos.x, target.z - chassisPos.z)
+      $('gu-hud-what').textContent = run.gate >= m.gates ? 'Objective incomplete — keep driving' : `Gate ${run.gate + 1} of ${totalGates()}`
+      $('gu-hud-dist').textContent = `${op.label} · ${dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : Math.round(dist) + ' m'} · ${fmtTime(run.time)}`
+      const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(chassisQuat)
+      const heading = Math.atan2(fwd.x, -fwd.z)
+      const bearing = Math.atan2(target.x - chassisPos.x, -(target.z - chassisPos.z))
+      $('gu-hud-arrow').style.transform = `rotate(${(bearing - heading) * 180 / Math.PI}deg)`
+    }
+    const routeFrac = Math.min(1, Math.abs(chassisPos.z) / m.routeUnits)
+    $('gu-hud-progress').style.width = (routeFrac * 100) + '%'
+    $('gu-hud-gate').textContent = `Gate ${Math.min(run.gate + 1, totalGates())}/${totalGates()} · ${(Math.abs(chassisPos.z) / 800).toFixed(1)}/${m.km.toFixed(1)} km · ${fmtTime(run.time)}`
+  } else {
+    $('gu-hud-mission').textContent = 'Free Drive'
+    $('gu-hud-what').textContent = MAP_THEMES[activeThemeName].label
+    $('gu-hud-dist').textContent = 'Explore the endless map · Esc for menu'
+    $('gu-hud-progress').style.width = '0%'
+    $('gu-hud-gate').textContent = MAP_THEMES[activeThemeName].label
+  }
+  drawMinimap()
+  if (run && performance.now() > run.hintUntil) $('gu-hud-controls').style.opacity = '0.35'
+}
+
+/* ── per-frame hooks called from animate() ── */
+function menuCamera() {
+  const p = chassisBody.translation()
+  chassisPos.set(p.x, p.y, p.z)
+  const r = chassisBody.rotation()
+  chassisQuat.set(r.x, r.y, r.z, r.w)
+  chassisGroup.position.copy(chassisPos); chassisGroup.quaternion.copy(chassisQuat)
+  for (let i = 0; i < 4; i++) {
+    const conn = wheelConns[i]
+    tmpV.set(conn.x, conn.y - SUSP_REST, conn.z).applyQuaternion(chassisQuat).add(chassisPos)
+    wheelMeshes[i].position.copy(tmpV)
+    wheelMeshes[i].quaternion.copy(chassisQuat)
+  }
+  const t = performance.now() * 0.00005
+  camera.position.set(chassisPos.x + 2.2 + Math.sin(t) * 1.2, chassisPos.y + 3.6, chassisPos.z + 10.5)
+  camera.lookAt(chassisPos.x - 8.0, chassisPos.y + 0.8, chassisPos.z - 16)
+  tickGround(); tickHeightfield(); tickHeightfieldFinalize(); tickScatterBuild()
+  if (++menuCamera._f % 20 === 0) updateScatter(chassisPos.x, chassisPos.z)
+  waterMesh.position.x = chassisPos.x; waterMesh.position.z = chassisPos.z
+  const azRad = (lightSettings.azimuth * Math.PI) / 180
+  const elRad = (lightSettings.elevation * Math.PI) / 180
+  dirLight.position.set(chassisPos.x + Math.cos(elRad) * Math.sin(azRad) * 30,
+    chassisPos.y + Math.sin(elRad) * 30, chassisPos.z + Math.cos(elRad) * Math.cos(azRad) * 30)
+  dirLight.target.position.copy(chassisPos); dirLight.target.updateMatrixWorld()
+  updateClouds(FIXED_DT)
+}
+menuCamera._f = 0
+function gameFrameGate() {
+  if (gameState === 'driving') return false
+  if (gameState === 'countdown' && run) {
+    run.countdown = (run.countdownEnd - performance.now()) / 1000
+    const n = Math.ceil(run.countdown)
+    $('gu-count-num').textContent = run.countdown > 0.25 ? String(Math.min(3, Math.max(1, n))) : 'GO!'
+    menuCamera()
+    updateHud(0, false)
+    if (run.countdown <= 0) {
+      $('gu-countdown').classList.remove('on')
+      gameState = 'driving'
+    }
+    return true
+  }
+  if (gameState === 'home') menuCamera()
+  else { tickScatterBuild(); updateClouds(FIXED_DT) }
+  return true
+}
+let prevGroundSpeed = 0
+function gameDrivingTick(speed, boosting, groundSpeed) {
+  // boost stamina
+  if (boosting && groundSpeed > 1) boostStamina = Math.max(0, boostStamina - FIXED_DT * 26 / (1 + save.upgrades.boost * 0.15))
+  else boostStamina = Math.min(100, boostStamina + FIXED_DT * 17)
+  if (run && activeMission) {
+    run.time += FIXED_DT
+    // ford crossings
+    const inWater = chassisPos.y < biomeSettings.waterLevel + 1.2
+    if (inWater && !run.wasInWater && groundSpeed > 2) run.fords++
+    run.wasInWater = inWater
+    // crash damage (delivery) + armor compensation
+    const drop = prevGroundSpeed - groundSpeed
+    if (drop > 6 && prevGroundSpeed > 8) {
+      run.damage = Math.min(100, run.damage + drop * 1.6 * (1 - save.upgrades.armor * 0.13))
+      if (save.upgrades.armor > 0) {
+        const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(chassisQuat)
+        const mass = chassisBody.mass()
+        const push = drop * 0.09 * save.upgrades.armor * mass
+        chassisBody.applyImpulse({ x: fwd.x * push, y: 0, z: fwd.z * push }, true)
+      }
+    }
+    // gate pass
+    const target = nextGateTarget()
+    if (target) {
+      const dist = Math.hypot(target.x - chassisPos.x, target.z - chassisPos.z)
+      if (dist < 10) {
+        run.gate++
+        if (run.gate >= totalGates()) {
+          if (objectiveMet()) { finishMission(); return }
+          run.extraGates += 5
+          toast('Objective incomplete — route extended, keep driving!', 4200)
+        } else {
+          toast(`Gate ${run.gate}/${totalGates()} ✓`, 1600)
+        }
+        updateGateVisuals()
+      }
+    }
+    // treasure collect
+    if (run.treasures.length) {
+      for (const t of run.treasures) {
+        if (!t.got && Math.hypot(t.x - chassisPos.x, t.z - chassisPos.z) < 4.2) {
+          t.got = true; run.treasureGot++
+          toast(`Treasure ${run.treasureGot}/${activeMission.treasure} ◆`, 1500)
+        }
+      }
+    }
+    if ((gameDrivingTick._f = (gameDrivingTick._f || 0) + 1) % 12 === 0) {
+      updateGateVisuals(); updateTreasureVisuals(); updateMissionCrates()
+    }
+  }
+  prevGroundSpeed = groundSpeed
+  updateHud(groundSpeed, boosting)
+}
+
+/* ── navigation wiring ── */
+$('gu-play').addEventListener('click', () => startMission(selectedTheme, currentMissionIdx(selectedTheme)))
+$('gu-nav-missions').addEventListener('click', () => { missionTabTheme = selectedTheme; gameState = 'missions'; renderMissions(); showScreen('missions') })
+$('gu-nav-garage').addEventListener('click', () => { gameState = 'garage'; renderGarage(); showScreen('garage') })
+$('gu-nav-settings').addEventListener('click', openSettings)
+$('gu-free-drive').addEventListener('click', startFreeDrive)
+uiRoot.querySelectorAll('[data-nav="home"]').forEach(b => b.addEventListener('click', () => { gameState = 'home'; showScreen('home'); renderThemeCards(); refreshBalances() }))
+$('gu-pause-btn').addEventListener('click', pauseGame)
+$('gu-resume').addEventListener('click', resumeGame)
+$('gu-restart').addEventListener('click', () => { if (activeMission) startMission(activeMission.theme, activeMission.idx); else startFreeDrive() })
+$('gu-pause-settings').addEventListener('click', openSettings)
+$('gu-pause-home').addEventListener('click', goHome)
+$('gu-result-next').addEventListener('click', () => {
+  const m = activeMission
+  if (m && m.idx < 7) startMission(m.theme, m.idx + 1)
+  else { gameState = 'missions'; missionTabTheme = selectedTheme; renderMissions(); showScreen('missions') }
+})
+$('gu-result-replay').addEventListener('click', () => { if (activeMission) startMission(activeMission.theme, activeMission.idx) })
+$('gu-result-home').addEventListener('click', goHome)
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    if (panelOpen) { closeSettings(); return }
+    if (gameState === 'driving') pauseGame()
+    else if (gameState === 'paused') resumeGame()
+    else if (gameState === 'missions' || gameState === 'garage') { gameState = 'home'; showScreen('home') }
+  }
+  if (e.code === 'Enter' && gameState === 'home') startMission(selectedTheme, currentMissionIdx(selectedTheme))
+})
+
+/* ── init ── */
+applyUpgrades()
+applyPaint(save.paint)
+const urlTheme = new URLSearchParams(location.search).get('theme')
+if (urlTheme && MAP_THEMES[urlTheme]) {
+  selectedTheme = urlTheme
+  if (urlTheme !== activeThemeName) applyTheme(urlTheme)
+} else if (selectedTheme !== activeThemeName) {
+  applyTheme(selectedTheme)
+}
+placeCarAtStart()
+renderThemeCards(); renderMissions(); renderGarage(); refreshBalances()
+gameState = 'home'
+showScreen('home')
+const hudEl = document.querySelector('body > div[style*="bottom: 20px"]')
+if (hudEl) hudEl.style.display = 'none'
+/* test hooks (headless verification / screenshots) */
+window.__game = {
+  get state() { return gameState }, get save() { return save }, get run() { return run },
+  get mission() { return activeMission }, startMission, startFreeDrive, goHome, pauseGame, resumeGame,
+  applyTheme, finishMission, calcStars, missionDef, totalStars, themeUnlocked,
+  passGate() { if (run) { const t = nextGateTarget(); if (t) { chassisBody.setTranslation({ x: t.x, y: getTerrainHeight(t.x, t.z) + 1.6, z: t.z }, true) } } },
+  collectAllTreasure() { if (run) for (const t of run.treasures) if (!t.got) { t.got = true; run.treasureGot++ } },
+  grant(stars, coins) { save.coins += coins || 0; let left = stars || 0; for (const th of THEME_ORDER) for (let i = 0; i < 8 && left > 0; i++) { const give = Math.min(3, left); save.stars[th + '-' + (i + 1)] = give; left -= give } persistSave(); renderThemeCards(); refreshBalances() },
+  smashDestructibles(n) { const keys = [...destructibleMap.keys()].slice(0, n || 5); for (const k of keys) destroyObject(k, { x: 5, y: 2, z: 0 }); return { smashed: keys.length, remaining: destructibleMap.size } },
+  destructibleCount() { return destructibleMap.size },
+  sceneStats() { let meshes = 0, tris = 0; scene.traverse(o => { if (o.isMesh && o.visible) { meshes++; const g = o.geometry; if (g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3 } }); return { meshes, tris: Math.round(tris), cells: scatterCells.size, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null } },
 }
 
 async function animate() {
   try {
+  if (gameFrameGate()) { renderer.render(scene, camera); stats.update(); return }
   const accel = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0)
   const steer = ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) - ((keys.KeyD || keys.ArrowRight) ? 1 : 0)
   const spaceDown = !!keys.Space
   const jumpPressed = spaceDown && !prevSpace
   prevSpace = spaceDown
-  const boosting = !!keys.ShiftLeft || !!keys.ShiftRight
+  const boosting = (!!keys.ShiftLeft || !!keys.ShiftRight) && gameBoostAvailable()
   if (keys.KeyR) { resetCar(); keys.KeyR = false }
 
   const vel = chassisBody.linvel()
@@ -3463,6 +4598,7 @@ async function animate() {
 
   if (chassisPos.y < -30) resetCar()
 
+  gameDrivingTick(speed, boosting, groundSpeed)
   renderer.render(scene, camera)
   stats.update()
   // Auto-quality governor: sustained slow frames -> lower pixel ratio,

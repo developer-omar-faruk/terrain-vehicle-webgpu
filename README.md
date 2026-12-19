@@ -19,3 +19,21 @@ Game 03 by MD. Omar Faruk. A single-file off-road driving game over procedural t
 - The mustard-orange off-road SUV car is built procedurally in code (no external 3D model files needed).
 - Map themes: Green Field is the default. Add `?theme=snowfield` or `?theme=desert` to the URL for the other maps.
 - Performance: scatter renders only around the car (225 cells max, detail props near the car only), pixel ratio capped at 1.5 with auto-quality fallback, 1024 shadow map — tuned for long sessions without lag/freeze.
+
+## Full game
+
+- Homepage over the live scene: PLAY starts the current mission directly
+  (fade → objective → 3-2-1 countdown → drive). MISSIONS / GARAGE /
+  SETTINGS are optional.
+- 24 long missions (8 per map, 3.0–8.0 km, 10–20 checkpoint gates along
+  the dirt road): time trial, treasure collect, destruction, river ford
+  and delivery. Stars by time/objective; coins + gems as rewards.
+- Maps: Green Field open; Desert unlocks at 15 stars, Snowfield at 30.
+  Clicking a locked map shows a locked popup (background does not change);
+  clicking an unlocked map switches the live scene theme.
+- Garage: paint colors + Engine/Tires/Boost/Armor upgrades that really
+  change acceleration, top speed, grip, boost and crash slowdown.
+- Progress (coins, gems, stars, unlocks, paint, upgrades, settings) is
+  saved in the browser via localStorage. Settings has a reset option.
+- HUD: objective + direction arrow, compass, minimap, speedometer and
+  boost stamina. Esc pauses.
