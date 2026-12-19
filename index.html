@@ -1627,15 +1627,28 @@ function createBushGeometry(seed) {
   if (_bushGeoCache.length < 6) {
     for (let g = 0; g < 6; g++) {
       const merged = new THREE.Group()
-      const count = 3 + (g % 3)
+      const count = 6 + (g % 3)
       for (let i = 0; i < count; i++) {
-        const r = 0.3 + ((Math.sin(g * 3.1 + i * 2.7) + 1) * 0.5) * 0.4
+        const r = 0.24 + ((Math.sin(g * 3.1 + i * 2.7) + 1) * 0.5) * 0.42
         const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), bushMats[0])
-        const ax = (Math.sin(g * 1.3 + i * 4.1) * 0.5) * 0.6
-        const az = (Math.cos(g * 2.7 + i * 3.3) * 0.5) * 0.6
-        sphere.position.set(ax, r * 0.6 + Math.abs(Math.sin(g + i)) * 0.15, az)
-        sphere.scale.y = 0.7 + Math.abs(Math.cos(g * 0.8 + i)) * 0.3
+        const a = i * 2.4 + g
+        const dist = i === 0 ? 0 : 0.34 + (i % 3) * 0.14
+        sphere.position.set(Math.cos(a) * dist, r * 0.62 + Math.abs(Math.sin(g + i)) * 0.22, Math.sin(a) * dist)
+        sphere.scale.set(1 + (i % 3) * 0.14, 0.68 + Math.abs(Math.cos(g * 0.8 + i)) * 0.34, 1)
+        sphere.rotation.y = a
         merged.add(sphere)
+      }
+      // Berry dots (green) / frosted tips (snow) / dry seed heads (desert):
+      // tiny spheres that keep their own material (name 'berry' skips re-tint)
+      const berryColor = activeThemeName === 'snowfield' ? '#e8f0f6'
+        : activeThemeName === 'desert' ? '#c9a85c' : '#b8433a'
+      const berryMat = new THREE.MeshStandardMaterial({ color: berryColor, roughness: 0.7 })
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.7 + g * 1.3
+        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), berryMat)
+        berry.name = 'berry'
+        berry.position.set(Math.cos(a) * 0.52, 0.42 + (i % 4) * 0.13, Math.sin(a) * 0.52)
+        merged.add(berry)
       }
       _bushGeoCache.push(merged)
     }
@@ -1669,7 +1682,8 @@ const ruinMats = [ruinMat1, ruinMat2, ruinMat3]
 const decorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
 const tumbleMat = new THREE.MeshStandardMaterial({ color: activeTheme.decor.dead, roughness: 1, metalness: 0, wireframe: true })
 const _decorGeoCache = new Set()
-const _decorVariants = { pine: [], snowPine: [], leaf: [], cactus: [], tuft: [], dead: [], tumble: null }
+const _decorVariants = { pine: [], snowPine: [], leaf: [], cactus: [], tuft: [], dead: [], tumble: null,
+  flower: [], log: [], mushroom: [], pebble: [], bones: [], deadTree: [], palm: [], drift: [], icicleRock: [], signpost: [] }
 
 const _baseTrunk = new THREE.CylinderGeometry(0.09, 0.15, 1, 6)
 const _baseCone = new THREE.ConeGeometry(1, 1, 8)
@@ -1678,6 +1692,9 @@ const _baseCactus = new THREE.CylinderGeometry(0.24, 0.28, 1, 8)
 const _baseCactusTop = new THREE.SphereGeometry(0.24, 8, 6)
 const _baseArm = new THREE.CylinderGeometry(0.12, 0.12, 1, 7)
 const _baseBlade = new THREE.ConeGeometry(0.10, 1, 5)
+const _baseBranch = new THREE.CylinderGeometry(0.035, 0.09, 1, 6)
+const _basePebble = new THREE.IcosahedronGeometry(1, 0)
+const _baseTorus = new THREE.TorusGeometry(0.55, 0.045, 6, 14, Math.PI)
 
 function _coloredPart(geo, color, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
   const g = geo.clone()
@@ -1695,6 +1712,8 @@ function _coloredPart(geo, color, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0
 }
 
 function _mergeDecor(parts) {
+  // Icosahedron rock parts are non-indexed; normalize so merge succeeds
+  if (parts.some(g => !g.index)) parts = parts.map(g => g.index ? g.toNonIndexed() : g)
   const merged = mergeGeometries(parts, false)
   for (const part of parts) part.dispose()
   _decorGeoCache.add(merged)
@@ -1706,30 +1725,57 @@ function buildDecorVariants() {
   const d = activeTheme.decor
   for (let i = 0; i < 3; i++) {
     const w = 1 + (i - 1) * 0.12 // width variation per variant
-    // Pine: trunk + 3 stacked cones (~4.1 units tall at scale 1)
-    _decorVariants.pine.push(_mergeDecor([
-      _coloredPart(_baseTrunk, d.trunk, 0, 0.55, 0, 1, 1.1, 1),
-      _coloredPart(_baseCone, d.pine[i], 0, 1.55, 0, 1.05 * w, 1.9, 1.05 * w),
-      _coloredPart(_baseCone, d.pine[(i + 1) % 3], 0, 2.55, 0, 0.78 * w, 1.6, 0.78 * w),
-      _coloredPart(_baseCone, d.pine[i], 0, 3.45, 0, 0.48 * w, 1.3, 0.48 * w),
-    ]))
-    // Frosted pine: same silhouette + snow caps on each tier
-    _decorVariants.snowPine.push(_mergeDecor([
-      _coloredPart(_baseTrunk, d.trunk, 0, 0.55, 0, 1, 1.1, 1),
-      _coloredPart(_baseCone, d.pine[i], 0, 1.55, 0, 1.05 * w, 1.9, 1.05 * w),
-      _coloredPart(_baseCone, d.cap, 0, 1.98, 0, 0.72 * w, 1.05, 0.72 * w),
-      _coloredPart(_baseCone, d.pine[(i + 1) % 3], 0, 2.55, 0, 0.78 * w, 1.6, 0.78 * w),
-      _coloredPart(_baseCone, d.cap, 0, 2.92, 0, 0.54 * w, 0.9, 0.54 * w),
-      _coloredPart(_baseCone, d.pine[i], 0, 3.45, 0, 0.48 * w, 1.3, 0.48 * w),
-      _coloredPart(_baseCone, d.cap, 0, 3.78, 0, 0.32 * w, 0.72, 0.32 * w),
-    ]))
-    // Round leaf tree: thicker trunk + 3 canopy spheres
-    _decorVariants.leaf.push(_mergeDecor([
-      _coloredPart(_baseTrunk, d.trunk, 0, 0.8, 0, 1.5, 1.6, 1.5),
-      _coloredPart(_baseLeaf, d.leaf[i], 0, 2.6, 0, 1.15 * w, 1.0, 1.15 * w),
-      _coloredPart(_baseLeaf, d.leaf[(i + 1) % 3], 0.7, 3.1, 0.2, 0.85, 0.75, 0.85),
-      _coloredPart(_baseLeaf, d.leaf[(i + 2) % 3], -0.65, 3.0, -0.25, 0.75, 0.68, 0.75),
-    ]))
+    // Pine: leaning tapered trunk, drooping branches, 4 irregular tiers
+    const lean = (i - 1) * 0.05
+    const pineParts = [
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.5, 0, 1.25, 1.0, 1.25, 0, 0, lean),
+      _coloredPart(_baseTrunk, d.trunk, lean * 2.2, 1.25, 0, 0.85, 0.9, 0.85, 0, 0, lean * 1.6),
+    ]
+    const tiers = [[1.35, 1.18, 1.75], [2.1, 0.95, 1.55], [2.8, 0.72, 1.35], [3.45, 0.47, 1.15]]
+    tiers.forEach((t, ti) => {
+      for (let b = 0; b < 5; b++) { // drooping branches under each tier
+        const a = (b / 5) * Math.PI * 2 + ti * 0.65 + i
+        pineParts.push(_coloredPart(_baseBranch, d.trunk,
+          Math.cos(a) * t[1] * 0.42 * w, t[0] - 0.28, Math.sin(a) * t[1] * 0.42 * w,
+          1, t[1] * 1.05, 1, Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15))
+      }
+      pineParts.push(_coloredPart(_baseCone, d.pine[(i + ti) % 3],
+        Math.sin(ti * 2.1 + i) * 0.07, t[0] + 0.42, Math.cos(ti * 1.7) * 0.06,
+        t[1] * w, t[2], t[1] * w * (0.92 + ti * 0.04)))
+    })
+    _decorVariants.pine.push(_mergeDecor(pineParts))
+    // Frosted pine: same layered silhouette + snow resting on each tier
+    const snowParts = [
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.5, 0, 1.25, 1.0, 1.25, 0, 0, lean),
+      _coloredPart(_baseTrunk, d.trunk, lean * 2.2, 1.25, 0, 0.85, 0.9, 0.85, 0, 0, lean * 1.6),
+    ]
+    tiers.forEach((t, ti) => {
+      snowParts.push(_coloredPart(_baseCone, d.pine[(i + ti) % 3],
+        Math.sin(ti * 2.1 + i) * 0.07, t[0] + 0.42, Math.cos(ti * 1.7) * 0.06,
+        t[1] * w, t[2], t[1] * w * (0.92 + ti * 0.04)))
+      snowParts.push(_coloredPart(_baseCone, d.cap,
+        Math.sin(ti * 2.1 + i) * 0.07, t[0] + 0.72, Math.cos(ti * 1.7) * 0.06,
+        t[1] * w * 0.72, t[2] * 0.62, t[1] * w * 0.7))
+    })
+    _decorVariants.snowPine.push(_mergeDecor(snowParts))
+    // Leaf tree: branched trunk + 8-lobe varied canopy with light tips
+    const leafParts = [
+      _coloredPart(_baseTrunk, d.trunk, 0, 0.75, 0, 1.9, 1.5, 1.9, 0, 0, lean * 0.7),
+      _coloredPart(_baseTrunk, d.trunk, lean, 1.75, 0, 1.15, 0.9, 1.15, 0.08, 0, lean),
+    ]
+    for (let b = 0; b < 5; b++) {
+      const a = (b / 5) * Math.PI * 2 + i * 0.9
+      leafParts.push(_coloredPart(_baseBranch, d.trunk,
+        Math.cos(a) * 0.55, 2.15 + (b % 2) * 0.22, Math.sin(a) * 0.55,
+        1.5, 1.5, 1.5, Math.sin(a) * 0.85, 0, -Math.cos(a) * 0.85))
+    }
+    const lobes = [[0,3.15,0,1.25],[0.95,2.8,0.3,0.9],[-0.9,2.9,-0.3,0.95],[0.35,2.65,0.9,0.82],
+      [-0.4,2.7,-0.9,0.85],[0.65,3.6,-0.55,0.8],[-0.7,3.55,0.55,0.76],[0,2.45,0,0.95]]
+    const leafLight = '#6f9a44'
+    lobes.forEach((L, li) => leafParts.push(_coloredPart(_baseLeaf,
+      li % 4 === 3 ? leafLight : d.leaf[(i + li) % 3],
+      L[0] * w, L[1], L[2] * w, L[3], L[3] * 0.78, L[3])))
+    _decorVariants.leaf.push(_mergeDecor(leafParts))
     // Saguaro cactus: main column + arms (variant decides arm layout)
     const parts = [
       _coloredPart(_baseCactus, d.cactus[i], 0, 1.1, 0, 1, 2.2, 1),
@@ -1747,29 +1793,183 @@ function buildDecorVariants() {
     }
     _decorVariants.cactus.push(_mergeDecor(parts))
   }
-  // Grass / dry tufts: 6 tilted blades merged (~0.55 tall)
-  for (let v = 0; v < 2; v++) {
+  // Grass / dry tufts: 11 tilted blades + seed heads (~0.6 tall)
+  for (let v = 0; v < 3; v++) {
     const parts = []
-    for (let b = 0; b < 6; b++) {
-      const a = (b / 6) * Math.PI * 2 + v * 0.7
-      const tilt = 0.35 + ((b * 37 + v * 11) % 10) / 10 * 0.35
-      parts.push(_coloredPart(_baseBlade, b % 2 ? d.tuft : d.dead,
-        Math.cos(a) * 0.14, 0.26, Math.sin(a) * 0.14,
-        1, 0.55 + ((b * 13) % 10) / 10 * 0.3, 1,
-        Math.sin(a) * tilt, 0, -Math.cos(a) * tilt))
+    for (let b = 0; b < 11; b++) {
+      const a = (b / 11) * Math.PI * 2 + v * 0.7
+      const tilt = 0.22 + ((b * 37 + v * 11) % 10) / 10 * 0.42
+      const bh = 0.5 + ((b * 13 + v * 7) % 10) / 10 * 0.38
+      parts.push(_coloredPart(_baseBlade, b % 3 === 0 ? d.dead : d.tuft,
+        Math.cos(a) * 0.16, bh / 2, Math.sin(a) * 0.16,
+        0.8, bh, 0.8, Math.sin(a) * tilt, 0, -Math.cos(a) * tilt))
+      if (b % 4 === 0) parts.push(_coloredPart(_baseLeaf, d.dead,
+        Math.cos(a) * 0.28, bh + 0.04, Math.sin(a) * 0.28, 0.045, 0.09, 0.045))
     }
     _decorVariants.tuft.push(_mergeDecor(parts))
   }
-  // Dead shrub: squashed dry spheres
-  for (let v = 0; v < 2; v++) {
-    _decorVariants.dead.push(_mergeDecor([
-      _coloredPart(_baseLeaf, d.dead, 0, 0.28, 0, 0.55, 0.34, 0.55),
-      _coloredPart(_baseLeaf, d.tuft, 0.35, 0.22, 0.15, 0.38, 0.26, 0.38),
-      _coloredPart(_baseLeaf, d.dead, -0.32, 0.2, -0.12, 0.34, 0.24, 0.34),
-    ]))
+  // Dead / dry shrub: twiggy branches + dry lobes (fuller than before)
+  for (let v = 0; v < 3; v++) {
+    const parts = [
+      _coloredPart(_baseLeaf, d.dead, 0, 0.3, 0, 0.6, 0.38, 0.6),
+      _coloredPart(_baseLeaf, d.tuft, 0.38, 0.24, 0.16, 0.42, 0.3, 0.42),
+      _coloredPart(_baseLeaf, d.dead, -0.35, 0.22, -0.14, 0.38, 0.27, 0.38),
+      _coloredPart(_baseLeaf, d.tuft, 0.05, 0.48, -0.3, 0.36, 0.26, 0.36),
+    ]
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2 + v
+      parts.push(_coloredPart(_baseBranch, d.trunk,
+        Math.cos(a) * 0.3, 0.42, Math.sin(a) * 0.3, 0.7, 0.85, 0.7,
+        Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7))
+    }
+    _decorVariants.dead.push(_mergeDecor(parts))
   }
+  buildPropVariants(d)
   _decorVariants.tumble = new THREE.IcosahedronGeometry(0.45, 1)
   _decorGeoCache.add(_decorVariants.tumble)
+}
+
+// ─── Realistic props (v5): flowers, logs, bones, palms, drifts… ────────
+// Each prop is ONE merged vertex-color mesh from cached variants, seeded
+// into scatter cells like decor. Mesh count rises (Omar Faruk approved)
+// but geometries/materials stay shared; small props have no colliders.
+function buildPropVariants(d) {
+  if (_decorVariants.flower.length) return
+  const stem = '#4a6b38', wood = '#7a5a3c', woodDark = '#5d4630', bark = '#6b4f36'
+  // Wildflower patch: stems + colored heads among grass blades
+  const petalSets = [['#e8e4f2', '#e9c94a', '#b478c8'], ['#e88ca0', '#f2f0e6', '#e9c94a'], ['#b478c8', '#e88ca0', '#ffffff']]
+  for (let v = 0; v < 3; v++) {
+    const parts = []
+    for (let f = 0; f < 9; f++) {
+      const a = f * 2.4 + v * 1.1, dist = 0.15 + (f % 4) * 0.17
+      const fx = Math.cos(a) * dist, fz = Math.sin(a) * dist
+      const fh = 0.34 + (f % 3) * 0.1
+      parts.push(_coloredPart(_baseBranch, stem, fx, fh / 2, fz, 0.45, fh, 0.45, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15))
+      parts.push(_coloredPart(_baseLeaf, petalSets[v][f % 3], fx, fh + 0.05, fz, 0.09, 0.06, 0.09))
+      parts.push(_coloredPart(_baseLeaf, '#e9c94a', fx, fh + 0.1, fz, 0.04, 0.04, 0.04))
+    }
+    for (let b = 0; b < 7; b++) {
+      const a = b * 0.9 + v
+      parts.push(_coloredPart(_baseBlade, d.tuft, Math.cos(a) * 0.4, 0.22, Math.sin(a) * 0.4,
+        0.8, 0.48, 0.8, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4))
+    }
+    _decorVariants.flower.push(_mergeDecor(parts))
+  }
+  // Fallen log: trunk, pale cut ends, branch stub, moss
+  for (let v = 0; v < 2; v++) {
+    _decorVariants.log.push(_mergeDecor([
+      _coloredPart(_baseCyl, bark, 0, 0.3, 0, 0.62, 2.3, 0.62, 0, v * 0.8, Math.PI / 2),
+      _coloredPart(_baseCyl, '#c9b18a', 1.16, 0.3, 0, 0.56, 0.08, 0.56, 0, v * 0.8, Math.PI / 2),
+      _coloredPart(_baseCyl, '#a98a5e', 1.2, 0.3, 0, 0.34, 0.06, 0.34, 0, v * 0.8, Math.PI / 2),
+      _coloredPart(_baseBranch, woodDark, -0.4, 0.62, 0.12, 1.4, 0.7, 1.4, 0.5, 0, -0.7),
+      _coloredPart(_baseLeaf, '#5a7a42', 0.35, 0.56, -0.1, 0.42, 0.15, 0.36),
+      _coloredPart(_baseLeaf, '#6b8a4c', -0.75, 0.55, 0.15, 0.42, 0.18, 0.38),
+    ]))
+  }
+  // Mushroom cluster
+  for (let v = 0; v < 2; v++) {
+    const parts = []
+    const caps = v ? ['#a85a3a', '#8a4a30'] : ['#b8433a', '#c95a44']
+    for (let m = 0; m < 5; m++) {
+      const a = m * 1.7 + v, dist = 0.12 + (m % 3) * 0.16
+      const mh = 0.2 + (m % 3) * 0.11
+      parts.push(_coloredPart(_baseTrunk, '#e8dcc0', Math.cos(a) * dist, mh / 2, Math.sin(a) * dist, 0.55, mh, 0.55))
+      parts.push(_coloredPart(_baseCone, caps[m % 2], Math.cos(a) * dist, mh + 0.07, Math.sin(a) * dist,
+        0.17 - (m % 3) * 0.03, 0.16, 0.17 - (m % 3) * 0.03))
+    }
+    _decorVariants.mushroom.push(_mergeDecor(parts))
+  }
+  // Pebble / small-stone cluster (all themes, tinted by theme rock)
+  for (let v = 0; v < 3; v++) {
+    const parts = []
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.3 + v * 1.7, dist = 0.18 + (i % 4) * 0.22
+      const sc = 0.13 + ((i * 37 + v * 11) % 10) / 10 * 0.24
+      parts.push(_coloredPart(_basePebble, activeTheme.scatter.rock[i % 3],
+        Math.cos(a) * dist, sc * 0.32, Math.sin(a) * dist,
+        sc, sc * 0.55, sc * 0.85, i * 0.6, i * 1.1, i * 0.4))
+    }
+    _decorVariants.pebble.push(_mergeDecor(parts))
+  }
+  // Animal bones: ribcage arcs + spine + skull (desert)
+  for (let v = 0; v < 2; v++) {
+    const bone = '#e6ddc8', boneDark = '#cfc2a4'
+    const parts = [_coloredPart(_baseTrunk, boneDark, 0, 0.42, 0, 0.8, 2.2, 0.8, 0, 0, Math.PI / 2)]
+    for (let r = 0; r < 6; r++) {
+      const sc = 1 - Math.abs(r - 2.5) * 0.13
+      parts.push(_coloredPart(_baseTorus, bone, -0.85 + r * 0.34, 0.08, 0,
+        sc, sc, sc, 0, Math.PI / 2, 0))
+    }
+    parts.push(_coloredPart(_baseLeaf, bone, 1.45, 0.26, 0.1, 0.42, 0.34, 0.36))
+    parts.push(_coloredPart(_baseTrunk, boneDark, 1.85, 0.16, 0.1, 0.7, 0.55, 0.7, 0, 0, Math.PI / 2.3))
+    parts.push(_coloredPart(_baseTrunk, bone, -1.5, 0.1, 0.55, 0.6, 0.9, 0.6, Math.PI / 2, 0, 0.5))
+    _decorVariants.bones.push(_mergeDecor(parts))
+  }
+  // Dead twisted tree (desert)
+  for (let v = 0; v < 2; v++) {
+    const parts = [
+      _coloredPart(_baseTrunk, '#8a7a68', 0, 0.85, 0, 2.0, 1.7, 2.0, 0.06, 0, 0.14 + v * 0.08),
+      _coloredPart(_baseTrunk, '#7a6a58', 0.28, 2.0, 0, 1.2, 1.1, 1.2, -0.1, 0, 0.42),
+    ]
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2 + v * 1.3
+      parts.push(_coloredPart(_baseBranch, '#8a7a68',
+        0.3 + Math.cos(a) * 0.55, 2.45 + (b % 3) * 0.28, Math.sin(a) * 0.55,
+        1.1, 1.35 - (b % 3) * 0.22, 1.1, Math.sin(a) * 0.95, 0, -Math.cos(a) * 0.95))
+      parts.push(_coloredPart(_baseBranch, '#7a6a58',
+        0.3 + Math.cos(a) * 1.05, 2.95 + (b % 3) * 0.28, Math.sin(a) * 1.05,
+        0.7, 0.75, 0.7, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6))
+    }
+    _decorVariants.deadTree.push(_mergeDecor(parts))
+  }
+  // Palm cluster (desert oasis, near water): curved trunk + fronds
+  for (let v = 0; v < 2; v++) {
+    const parts = []
+    let px = 0, py = 0
+    for (let seg = 0; seg < 4; seg++) {
+      parts.push(_coloredPart(_baseTrunk, '#8a6f4d', px, py + 0.55, 0, 1.5 - seg * 0.22, 1.15, 1.5 - seg * 0.22, 0, 0, -0.16 - seg * 0.07))
+      px += 0.2 + seg * 0.07; py += 1.02
+    }
+    for (let f = 0; f < 8; f++) {
+      const a = (f / 8) * Math.PI * 2 + v * 0.6
+      parts.push(_coloredPart(_baseCone, f % 2 ? '#4a7a44' : '#5a8a4c',
+        px + Math.cos(a) * 0.85, py + 0.42, Math.sin(a) * 0.85,
+        0.34, 1.9, 0.1, Math.sin(a) * 1.95, 0, -Math.cos(a) * 1.95))
+    }
+    parts.push(_coloredPart(_baseLeaf, '#6b4f36', px + 0.18, py - 0.12, 0.14, 0.17, 0.17, 0.17))
+    parts.push(_coloredPart(_baseLeaf, '#6b4f36', px - 0.15, py - 0.18, -0.12, 0.15, 0.15, 0.15))
+    _decorVariants.palm.push(_mergeDecor(parts))
+  }
+  // Snow drift mounds
+  for (let v = 0; v < 2; v++) {
+    _decorVariants.drift.push(_mergeDecor([
+      _coloredPart(_baseLeaf, '#f2f6fa', 0, 0.1, 0, 1.5, 0.5, 1.05),
+      _coloredPart(_baseLeaf, '#e6eef6', 0.95, 0.06, 0.35, 1.0, 0.36, 0.8),
+      _coloredPart(_baseLeaf, '#ffffff', -0.85, 0.08, -0.3, 0.9, 0.42, 0.75),
+      _coloredPart(_baseLeaf, '#dfe9f2', 0.25, 0.3, -0.15, 0.85, 0.4, 0.7),
+    ]))
+  }
+  // Icicle rock: boulder + hanging icicles + snow cap
+  for (let v = 0; v < 2; v++) {
+    const parts = [
+      _coloredPart(_basePebble, '#6e767e', 0, 0.55, 0, 1.05, 0.95, 0.95, 0.4, v * 1.3, 0.2),
+      _coloredPart(_baseLeaf, '#eef4f9', 0, 1.38, 0, 0.7, 0.27, 0.62),
+    ]
+    for (let i = 0; i < 5; i++) {
+      const len = 0.45 + (i % 3) * 0.22
+      parts.push(_coloredPart(_baseBlade, '#bcd9ea', -0.6 + i * 0.3, 1.05 - len / 2, 0.72,
+        1.1, len, 1.1, Math.PI, 0, 0))
+    }
+    _decorVariants.icicleRock.push(_mergeDecor(parts))
+  }
+  // Wooden signpost (green trails)
+  _decorVariants.signpost.push(_mergeDecor([
+    _coloredPart(_baseTrunk, woodDark, 0, 0.8, 0, 0.85, 1.6, 0.85),
+    _coloredPart(_baseBranch, wood, 0.42, 1.42, 0, 2.6, 0.85, 0.5, 0, 0, Math.PI / 2),
+    _coloredPart(_baseBranch, wood, -0.36, 1.12, 0, 2.2, 0.75, 0.5, 0, 0.5, Math.PI / 2),
+    _coloredPart(_basePebble, activeTheme.scatter.rock[0], 0.3, 0.1, 0.25, 0.3, 0.2, 0.28, 0.5, 1, 0.3),
+    _coloredPart(_basePebble, activeTheme.scatter.rock[1], -0.32, 0.09, -0.2, 0.26, 0.18, 0.24, 1, 0.4, 0.6),
+  ]))
 }
 
 function terrainSlope(wx, wz) {
@@ -1780,7 +1980,7 @@ function terrainSlope(wx, wz) {
 }
 
 
-// ─── Theme structures: ruins transformed to fit each map ────────────────
+// ─── Theme structures: small set pieces + large nature landmarks ───────
 // Same spawn chances / colliders / destructible behaviour as the ancient
 // ruins they replace. Each structure is ONE merged vertex-color mesh from
 // cached variants (same budget system as decor), so mesh count drops vs
@@ -1788,57 +1988,97 @@ function terrainSlope(wx, wz) {
 const _baseBox = new THREE.BoxGeometry(1, 1, 1)
 const _baseCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
 const _baseShard = new THREE.ConeGeometry(0.5, 1, 6)
+const _baseRock = new THREE.IcosahedronGeometry(1, 1)
 const _structVariants = { small: [], large: [] }
 
-function _cabinParts(pal, snowy) {
-  // Landmark cabin/barn (~7 wide, ~4.6 tall before the large-ruin scale)
-  const parts = [
-    _coloredPart(_baseBox, pal.stone, 0, 0.25, 0, 7.4, 0.5, 5.6),          // foundation
-    _coloredPart(_baseBox, pal.wall, 0, 1.85, 0, 6.8, 2.7, 5.0),           // walls
-    _coloredPart(_baseBox, pal.trim, 0, 3.28, 0, 7.1, 0.22, 5.3),          // eave trim
-    // Pitched roof: two sloped slabs meeting at the ridge
-    _coloredPart(_baseBox, pal.roof, 0, 4.02, -1.42, 7.7, 0.26, 3.6, -0.62),
-    _coloredPart(_baseBox, pal.roof, 0, 4.02, 1.42, 7.7, 0.26, 3.6, 0.62),
-    _coloredPart(_baseBox, pal.roofDark, 0, 4.82, 0, 7.8, 0.2, 0.5),       // ridge beam
-    // Gable ends (rotated boxes filling the triangle, mostly hidden)
-    _coloredPart(_baseBox, pal.wall, -3.32, 3.7, 0, 0.24, 1.25, 2.7, 0, 0, 0),
-    _coloredPart(_baseBox, pal.wall, 3.32, 3.7, 0, 0.24, 1.25, 2.7, 0, 0, 0),
-    // Chimney + cap
-    _coloredPart(_baseBox, pal.stone, 2.3, 4.9, -0.9, 0.8, 1.9, 0.8),
-    _coloredPart(_baseBox, pal.trim, 2.3, 5.9, -0.9, 1.0, 0.22, 1.0),
-    // Door + step (front, +Z)
-    _coloredPart(_baseBox, pal.door, -1.4, 1.45, 2.54, 1.15, 2.3, 0.14),
-    _coloredPart(_baseBox, pal.stone, -1.4, 0.32, 2.95, 1.7, 0.24, 0.8),
-    // Windows: warm/cream panes with trim frames
-    _coloredPart(_baseBox, pal.trim, 1.5, 2.1, 2.54, 1.35, 1.25, 0.12),
-    _coloredPart(_baseBox, pal.window, 1.5, 2.1, 2.58, 1.12, 1.02, 0.1),
-    _coloredPart(_baseBox, pal.trim, -2.9, 2.1, 2.54, 1.05, 1.05, 0.12),
-    _coloredPart(_baseBox, pal.window, -2.9, 2.1, 2.58, 0.84, 0.84, 0.1),
-    _coloredPart(_baseBox, pal.trim, 3.44, 2.1, 0.4, 0.12, 1.1, 1.2),
-    _coloredPart(_baseBox, pal.window, 3.48, 2.1, 0.4, 0.1, 0.9, 1.0),
-    // Corner posts
-    _coloredPart(_baseCyl, pal.post, -3.42, 1.85, -2.52, 0.34, 2.9, 0.34),
-    _coloredPart(_baseCyl, pal.post, 3.42, 1.85, -2.52, 0.34, 2.9, 0.34),
-    _coloredPart(_baseCyl, pal.post, -3.42, 1.85, 2.52, 0.34, 2.9, 0.34),
-    _coloredPart(_baseCyl, pal.post, 3.42, 1.85, 2.52, 0.34, 2.9, 0.34),
-    // Log lines on the walls (thin darker strips)
-    _coloredPart(_baseBox, pal.post, 0, 1.15, 2.52, 6.85, 0.13, 0.06),
-    _coloredPart(_baseBox, pal.post, 0, 2.55, 2.52, 6.85, 0.13, 0.06),
-  ]
-  if (snowy) {
-    // Thick snow lying on both roof slabs + chimney + foundation edge
-    parts.push(_coloredPart(_baseBox, '#f2f7fb', 0, 4.28, -1.5, 7.75, 0.2, 3.3, -0.62))
-    parts.push(_coloredPart(_baseBox, '#e9f1f8', 0, 4.28, 1.5, 7.75, 0.2, 3.3, 0.62))
-    parts.push(_coloredPart(_baseBox, '#f2f7fb', 2.3, 6.08, -0.9, 1.05, 0.18, 1.05))
-    parts.push(_coloredPart(_baseLeaf, '#eef4f9', -3.6, 0.28, 2.6, 1.5, 0.55, 1.1))
-    parts.push(_coloredPart(_baseLeaf, '#e6eff7', 3.7, 0.24, -2.4, 1.3, 0.5, 1.0))
+
+// ─── Large natural formations (no houses, no fantasy landmarks) ──────
+// Omar Faruk rejected stone circle / rock arch / giant oak / ice arch /
+// crystal / cliff. Related off-road games (SnowRunner, Art of Rally,
+// Lonely Mountains) use sparse natural groupings instead: weathered rock
+// outcrops with trees growing around them, small groves, boulder fields.
+// 3 seeded variants per theme, natural proportions, same spawn/collider.
+function _miniPine(parts, x, z, sc, snow) {
+  const d = activeTheme.decor
+  parts.push(_coloredPart(_baseTrunk, d.trunk, x, 0.55 * sc, z, 1.15 * sc, 1.1 * sc, 1.15 * sc))
+  const tiers = [[1.3, 1.05, 1.7], [2.05, 0.82, 1.5], [2.75, 0.58, 1.3], [3.35, 0.36, 1.05]]
+  tiers.forEach((t, ti) => {
+    parts.push(_coloredPart(_baseCone, d.pine[ti % 3], x, (t[0] + 0.4) * sc, z,
+      t[1] * sc, t[2] * sc, t[1] * sc * 0.94))
+    if (snow) parts.push(_coloredPart(_baseCone, d.cap, x, (t[0] + 0.68) * sc, z,
+      t[1] * sc * 0.7, t[2] * sc * 0.6, t[1] * sc * 0.68))
+  })
+}
+function _miniLeaf(parts, x, z, sc) {
+  const d = activeTheme.decor
+  parts.push(_coloredPart(_baseTrunk, d.trunk, x, 0.8 * sc, z, 1.7 * sc, 1.6 * sc, 1.7 * sc, 0, 0, 0.05))
+  for (let b = 0; b < 4; b++) {
+    const a = (b / 4) * Math.PI * 2 + 0.6
+    parts.push(_coloredPart(_baseBranch, d.trunk, x + Math.cos(a) * 0.5 * sc, 2.0 * sc, z + Math.sin(a) * 0.5 * sc,
+      1.4 * sc, 1.4 * sc, 1.4 * sc, Math.sin(a) * 0.85, 0, -Math.cos(a) * 0.85))
+  }
+  const lobes = [[0,3.0,0,1.2],[0.9,2.65,0.3,0.85],[-0.85,2.75,-0.3,0.9],[0.3,2.5,0.85,0.78],[-0.35,2.55,-0.85,0.8],[0.55,3.45,-0.5,0.75]]
+  lobes.forEach((L, li) => parts.push(_coloredPart(_baseLeaf,
+    li % 4 === 3 ? '#6f9a44' : d.leaf[li % 3],
+    x + L[0] * sc, L[1] * sc, z + L[2] * sc, L[3] * sc, L[3] * sc * 0.78, L[3] * sc)))
+}
+function _outcropParts(variant, snow) {
+  const rock = activeTheme.scatter.rock
+  const moss = snow ? '#eef4f9' : '#5a7a42'
+  const parts = []
+  if (variant === 0) {
+    // Weathered rock outcrop: half-buried boulders, trees at its foot
+    const boulders = [[0,0.85,0,2.3,1.7,1.9],[-1.9,0.6,0.7,1.6,1.2,1.4],[1.95,0.65,-0.5,1.7,1.3,1.5],
+      [-0.8,1.75,-0.4,1.5,1.25,1.3],[1.0,1.6,0.55,1.3,1.1,1.2],[0.1,2.5,-0.1,1.05,0.95,1.0],
+      [-2.9,0.35,-0.9,1.0,0.7,0.9],[3.0,0.32,0.9,0.95,0.65,0.85]]
+    boulders.forEach((b, i) => parts.push(_coloredPart(_baseRock, rock[i % 3],
+      b[0], b[1], b[2], b[3], b[4], b[5], i * 0.45, i * 0.8, i * 0.3)))
+    parts.push(_coloredPart(_baseLeaf, moss, 0.15, 3.25, -0.1, 1.15, 0.42, 0.95))
+    parts.push(_coloredPart(_baseLeaf, moss, -1.7, 1.55, 0.85, 0.85, 0.36, 0.7))
+    if (snow) { _miniPine(parts, -3.4, 1.6, 1.05, true); _miniPine(parts, 3.5, -1.4, 0.85, true) }
+    else { _miniLeaf(parts, -3.6, 1.7, 0.95); _miniPine(parts, 3.6, -1.5, 0.9, false) }
+  } else if (variant === 1) {
+    // Small grove / copse: cluster of trees, bushes, a few stones, fallen log
+    if (snow) {
+      _miniPine(parts, -1.6, 0.4, 1.25, true); _miniPine(parts, 0.6, -0.9, 1.05, true)
+      _miniPine(parts, 2.2, 0.9, 0.85, true); _miniPine(parts, -3.0, -1.2, 0.8, true)
+    } else {
+      _miniLeaf(parts, -1.7, 0.5, 1.15); _miniPine(parts, 0.7, -1.0, 1.1, false)
+      _miniLeaf(parts, 2.4, 0.9, 0.9); _miniPine(parts, -3.2, -1.3, 0.85, false)
+    }
+    const bush = activeTheme.scatter.bush
+    ;[[-0.6,1.7,0.75],[1.7,-0.2,0.65],[-2.7,0.9,0.6],[0.2,-2.0,0.7]].forEach((b, i) => {
+      parts.push(_coloredPart(_baseLeaf, bush[i % 3], b[0], b[2] * 0.62, b[1], b[2], b[2] * 0.72, b[2]))
+      if (snow) parts.push(_coloredPart(_baseLeaf, moss, b[0], b[2] * 1.05, b[1], b[2] * 0.72, b[2] * 0.3, b[2] * 0.72))
+    })
+    parts.push(_coloredPart(_baseCyl, '#6b4f36', 1.4, 0.28, 2.0, 0.56, 2.1, 0.56, 0, 0.6, Math.PI / 2))
+    parts.push(_coloredPart(_basePebble, rock[0], -1.2, 0.22, -1.9, 0.55, 0.38, 0.5, 0.5, 1.1, 0.3))
+    parts.push(_coloredPart(_basePebble, rock[1], 3.1, 0.18, -0.7, 0.45, 0.32, 0.42, 1.0, 0.4, 0.6))
   } else {
-    // Porch: two posts + flat roof over the door, crates + barrel beside it
-    parts.push(_coloredPart(_baseCyl, pal.post, -2.5, 1.5, 3.6, 0.22, 3.0, 0.22))
-    parts.push(_coloredPart(_baseCyl, pal.post, -0.3, 1.5, 3.6, 0.22, 3.0, 0.22))
-    parts.push(_coloredPart(_baseBox, pal.roofDark, -1.4, 3.08, 3.15, 3.1, 0.16, 1.7, -0.18))
-    parts.push(_coloredPart(_baseBox, pal.crate, 2.9, 0.75, 3.0, 1.0, 1.0, 1.0, 0, 0.4))
-    parts.push(_coloredPart(_baseCyl, pal.barrel, 3.9, 0.7, 2.6, 0.85, 1.4, 0.85))
+    // Rocky knoll / boulder field: layered slabs, shrubs, one tree
+    const slabs = [[0,0.55,0,3.4,1.1,2.6],[-1.4,1.25,-0.3,2.5,1.0,2.0],[1.3,1.15,0.4,2.2,0.95,1.8],
+      [-0.3,1.95,-0.15,1.9,0.9,1.6],[0.9,2.55,0.2,1.35,0.8,1.2],[-2.9,0.4,1.2,1.3,0.8,1.1],[3.0,0.38,-1.1,1.25,0.75,1.05]]
+    slabs.forEach((b, i) => parts.push(_coloredPart(_baseRock, rock[i % 3],
+      b[0], b[1], b[2], b[3], b[4], b[5], i * 0.28, i * 0.65, i * 0.2)))
+    parts.push(_coloredPart(_baseLeaf, moss, -0.3, 2.62, -0.15, 1.5, 0.4, 1.2))
+    parts.push(_coloredPart(_baseLeaf, moss, 1.5, 1.85, 0.7, 0.95, 0.34, 0.8))
+    if (snow) {
+      _miniPine(parts, 3.4, 1.5, 0.95, true)
+      for (let i = 0; i < 4; i++) {
+        const len = 0.5 + (i % 3) * 0.25
+        parts.push(_coloredPart(_baseBlade, '#bcd9ea', -1.5 + i * 0.95, 1.7 - len / 2, 1.15,
+          1.0, len, 1.0, Math.PI, 0, 0))
+      }
+    } else {
+      _miniLeaf(parts, 3.5, 1.6, 0.85)
+      parts.push(_coloredPart(_baseLeaf, activeTheme.scatter.bush[0], -3.2, 0.45, -0.6, 0.8, 0.58, 0.8))
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.5, dist = 2.8 + (i % 3) * 0.6
+      const sc = 0.3 + (i % 3) * 0.14
+      parts.push(_coloredPart(_basePebble, rock[i % 3], Math.cos(a) * dist, sc * 0.35, Math.sin(a) * dist,
+        sc, sc * 0.6, sc * 0.85, i * 0.7, i * 1.2, i * 0.4))
+    }
   }
   return parts
 }
@@ -1877,11 +2117,8 @@ function buildStructureVariants() {
       parts.push(_coloredPart(_baseCyl, woodDark, 1.75, 0.9, -0.15, 0.76, 0.12, 0.76))
       _structVariants.small.push(_mergeDecor(parts))
     }
-    // Large: wooden cabin / barn variants
-    const palA = { wall: '#8a6a48', post: woodDark, roof: '#9a4a3c', roofDark: '#7e3c30', trim: cream, door: '#5d4630', window: '#f0dfae', stone: '#8a8172', crate, barrel }
-    const palB = { wall: '#a08a68', post: '#6e5138', roof: '#6e5a44', roofDark: '#59452f', trim: cream, door: '#7a3f34', window: '#f0dfae', stone: '#7a7264', crate, barrel }
-    _structVariants.large.push(_mergeDecor(_cabinParts(palA, false)))
-    _structVariants.large.push(_mergeDecor(_cabinParts(palB, false)))
+    // Large: natural outcrop / grove / rocky knoll (no houses, no fantasy)
+    for (let v = 0; v < 3; v++) _structVariants.large.push(_mergeDecor(_outcropParts(v, false)))
   } else { // snowfield
     const ice = '#bcd9ea', iceDeep = '#8fb8d4', woodDark = '#4a3a30', crate = '#7a6248', snow = '#eef4f9'
     // Small: ice shards + wooden signpost + snow-capped crates
@@ -1907,11 +2144,8 @@ function buildStructureVariants() {
       parts.push(_coloredPart(_baseBox, snow, -1.25, 0.86, 0.75, 0.86, 0.14, 0.86, 0, 0.4 + v * 0.5))
       _structVariants.small.push(_mergeDecor(parts))
     }
-    // Large: snow-covered log cabin variants
-    const palA = { wall: '#6e5138', post: '#4a3a30', roof: '#5d4630', roofDark: '#4a3a30', trim: '#e8dcc0', door: '#4a3a30', window: '#f5c86e', stone: '#6e767e', crate, barrel: '#5d4630' }
-    const palB = { wall: '#7d5f42', post: '#54402e', roof: '#6e4a3a', roofDark: '#59402e', trim: '#e8dcc0', door: '#5d3a30', window: '#f5c86e', stone: '#5d646c', crate, barrel: '#5d4630' }
-    _structVariants.large.push(_mergeDecor(_cabinParts(palA, true)))
-    _structVariants.large.push(_mergeDecor(_cabinParts(palB, true)))
+    // Large: snow outcrop / frosted grove / rocky knoll (no houses/fantasy)
+    for (let v = 0; v < 3; v++) _structVariants.large.push(_mergeDecor(_outcropParts(v, true)))
   }
 }
 
@@ -2528,7 +2762,7 @@ function buildCell(cellX, cellZ) {
     }
   }
 
-  if (r2 < 0.22) {
+  if (r2 < 0.24) {
     const wx = wx0 + (seededRand(wx0, wz0, 11) - 0.5) * SCATTER_CELL * 0.8
     const wz = wz0 + (seededRand(wx0, wz0, 12) - 0.5) * SCATTER_CELL * 0.8
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2536,7 +2770,7 @@ function buildCell(cellX, cellZ) {
       const scale = 0.5 + seededRand(wx0, wz0, 13) * 0.8
       const bg = createBushGeometry(seededRand(wx0, wz0, 16))
       const mat = bushMats[Math.floor(seededRand(wx0, wz0, 14) * 3)]
-      bg.traverse(c => { if (c.isMesh) { c.material = mat; c.castShadow = true; c.receiveShadow = true } })
+      bg.traverse(c => { if (c.isMesh) { if (c.name !== 'berry') c.material = mat; c.castShadow = true; c.receiveShadow = true } })
       bg.position.set(wx, h - 0.05, wz)
       bg.scale.setScalar(scale)
       bg.rotation.y = seededRand(wx0, wz0, 15) * Math.PI * 2
@@ -2550,7 +2784,7 @@ function buildCell(cellX, cellZ) {
   // 2 tiny tufts), all merged+cached; small decor has no collider.
   buildDecorVariants()
   {
-    const treeChance = activeThemeName === 'green' ? 0.16 : 0.13
+    const treeChance = activeThemeName === 'green' ? 0.17 : 0.14
     if (seededRand(wx0, wz0, 40) < treeChance) {
       const wx = wx0 + (seededRand(wx0, wz0, 41) - 0.5) * SCATTER_CELL * 0.8
       const wz = wz0 + (seededRand(wx0, wz0, 42) - 0.5) * SCATTER_CELL * 0.8
@@ -2573,14 +2807,14 @@ function buildCell(cellX, cellZ) {
       }
     }
     // Grass / dry tufts — tiny, no collider, no shadow casting
-    const tuftChance = activeThemeName === 'snowfield' ? 0.22 : 0.38
+    const tuftChance = activeThemeName === 'snowfield' ? 0.26 : 0.40
     for (let k = 0; k < 2; k++) {
       if (seededRand(wx0, wz0, 50 + k * 10) >= tuftChance) continue
       const wx = wx0 + (seededRand(wx0, wz0, 51 + k * 10) - 0.5) * SCATTER_CELL * 0.9
       const wz = wz0 + (seededRand(wx0, wz0, 52 + k * 10) - 0.5) * SCATTER_CELL * 0.9
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
       if (h < biomeSettings.waterLevel + 0.4 || terrainSlope(wx, wz) >= 0.8) continue
-      const mesh = new THREE.Mesh(_decorVariants.tuft[k], decorMat)
+      const mesh = new THREE.Mesh(_decorVariants.tuft[k % 3], decorMat)
       mesh.position.set(wx, h - 0.03, wz)
       mesh.rotation.y = seededRand(wx0, wz0, 53 + k * 10) * Math.PI * 2
       mesh.scale.setScalar(1.0 + seededRand(wx0, wz0, 54 + k * 10) * 0.9)
@@ -2588,7 +2822,7 @@ function buildCell(cellX, cellZ) {
       scatterGroup.add(mesh); objs.push(mesh)
     }
     // Dead shrub (snow/green) or tumbleweed (desert) — sparse, no collider
-    if (seededRand(wx0, wz0, 70) < 0.07) {
+    if (seededRand(wx0, wz0, 70) < 0.08) {
       const wx = wx0 + (seededRand(wx0, wz0, 71) - 0.5) * SCATTER_CELL * 0.8
       const wz = wz0 + (seededRand(wx0, wz0, 72) - 0.5) * SCATTER_CELL * 0.8
       const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
@@ -2596,7 +2830,7 @@ function buildCell(cellX, cellZ) {
         const isTumble = activeThemeName === 'desert'
         const mesh = isTumble
           ? new THREE.Mesh(_decorVariants.tumble, tumbleMat)
-          : new THREE.Mesh(_decorVariants.dead[Math.floor(seededRand(wx0, wz0, 74) * 2)], decorMat)
+          : new THREE.Mesh(_decorVariants.dead[Math.floor(seededRand(wx0, wz0, 74) * 3)], decorMat)
         const scale = 0.8 + seededRand(wx0, wz0, 73) * 0.7
         mesh.position.set(wx, h + (isTumble ? 0.4 * scale : -0.03), wz)
         mesh.rotation.y = seededRand(wx0, wz0, 75) * Math.PI * 2
@@ -2604,6 +2838,61 @@ function buildCell(cellX, cellZ) {
         mesh.castShadow = true; mesh.receiveShadow = true
         scatterGroup.add(mesh); objs.push(mesh)
       }
+    }
+    // ── Realistic props (v5): richer ground detail, no colliders ──
+    // Budget: ~+0.45-0.65 tiny merged meshes/cell — sparse, not filled.
+    const prop = (list, seedBase, chance, minH, maxSlope, scaleMin, scaleVar, yOff = -0.03) => {
+      if (seededRand(wx0, wz0, seedBase) >= chance) return
+      const wx = wx0 + (seededRand(wx0, wz0, seedBase + 1) - 0.5) * SCATTER_CELL * 0.9
+      const wz = wz0 + (seededRand(wx0, wz0, seedBase + 2) - 0.5) * SCATTER_CELL * 0.9
+      const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
+      if (h < minH || terrainSlope(wx, wz) >= maxSlope) return
+      const geo = list[Math.floor(seededRand(wx0, wz0, seedBase + 3) * list.length)]
+      const mesh = new THREE.Mesh(geo, decorMat)
+      const scale = scaleMin + seededRand(wx0, wz0, seedBase + 4) * scaleVar
+      mesh.position.set(wx, h + yOff * scale, wz)
+      mesh.rotation.set((seededRand(wx0, wz0, seedBase + 5) - 0.5) * 0.07,
+        seededRand(wx0, wz0, seedBase + 6) * Math.PI * 2,
+        (seededRand(wx0, wz0, seedBase + 7) - 0.5) * 0.07)
+      mesh.scale.setScalar(scale)
+      mesh.castShadow = scale > 0.8; mesh.receiveShadow = true
+      scatterGroup.add(mesh); objs.push(mesh)
+    }
+    const wl = biomeSettings.waterLevel
+    // Pebble clusters everywhere (ground detail)
+    prop(_decorVariants.pebble, 80, 0.35, wl + 0.25, 0.9, 0.9, 1.1)
+    prop(_decorVariants.pebble, 90, 0.15, wl + 0.25, 0.9, 0.7, 0.9)
+    if (activeThemeName === 'green') {
+      prop(_decorVariants.flower, 100, 0.20, wl + 1.2, 0.55, 1.0, 0.9)
+      prop(_decorVariants.flower, 110, 0.08, wl + 1.2, 0.55, 0.85, 0.8)
+      prop(_decorVariants.log, 120, 0.07, wl + 1.0, 0.6, 0.9, 0.7)
+      prop(_decorVariants.mushroom, 130, 0.07, wl + 1.0, 0.65, 1.1, 0.9)
+      prop(_decorVariants.signpost, 140, 0.05, wl + 1.0, 0.5, 0.95, 0.3)
+    } else if (activeThemeName === 'desert') {
+      prop(_decorVariants.bones, 100, 0.05, wl + 1.0, 0.55, 0.95, 0.6)
+      prop(_decorVariants.deadTree, 110, 0.07, wl + 1.0, 0.6, 0.85, 0.55)
+      prop(_decorVariants.log, 120, 0.05, wl + 1.0, 0.6, 0.85, 0.6)
+      // Palms only near water (oasis): custom height band check
+      if (seededRand(wx0, wz0, 150) < 0.40) {
+        const wx = wx0 + (seededRand(wx0, wz0, 151) - 0.5) * SCATTER_CELL * 0.9
+        const wz = wz0 + (seededRand(wx0, wz0, 152) - 0.5) * SCATTER_CELL * 0.9
+        const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
+        if (h >= wl + 0.35 && h <= wl + 2.4 && terrainSlope(wx, wz) < 0.55) {
+          const mesh = new THREE.Mesh(_decorVariants.palm[Math.floor(seededRand(wx0, wz0, 153) * 2)], decorMat)
+          const scale = 0.85 + seededRand(wx0, wz0, 154) * 0.5
+          mesh.position.set(wx, h - 0.05, wz)
+          mesh.rotation.y = seededRand(wx0, wz0, 155) * Math.PI * 2
+          mesh.scale.setScalar(scale)
+          mesh.castShadow = true; mesh.receiveShadow = true
+          scatterGroup.add(mesh); objs.push(mesh)
+          addSolidCollider(mesh, key, 0.3 * scale, 1.6 * scale, 0.3 * scale)
+        }
+      }
+    } else { // snowfield
+      prop(_decorVariants.drift, 100, 0.22, wl + 0.4, 0.7, 1.0, 1.1, -0.1)
+      prop(_decorVariants.drift, 110, 0.10, wl + 0.4, 0.7, 0.8, 0.9, -0.1)
+      prop(_decorVariants.icicleRock, 120, 0.09, wl + 0.6, 0.7, 0.9, 0.8)
+      prop(_decorVariants.log, 130, 0.06, wl + 1.0, 0.6, 0.9, 0.6)
     }
   }
 
@@ -2635,7 +2924,7 @@ function buildCell(cellX, cellZ) {
     if (h >= biomeSettings.waterLevel + 1.0 && h <= biomeSettings.dirtEnd + 2) {
       const bigSeed = seededRand(wx0, wz0, 33)
       const bigRuin = activeThemeName === 'desert' ? createLargeRuin(bigSeed) : createThemeStructure(bigSeed, true)
-      const scale = 2.2 + seededRand(wx0, wz0, 34) * 1.3
+      const scale = activeThemeName === 'desert' ? 2.2 + seededRand(wx0, wz0, 34) * 1.3 : 1.3 + seededRand(wx0, wz0, 34) * 0.65
       bigRuin.position.set(wx, h - (activeThemeName === 'desert' ? 0.6 : 0.12) * scale, wz)
       bigRuin.scale.setScalar(scale)
       bigRuin.rotation.y = seededRand(wx0, wz0, 35) * Math.PI * 2
