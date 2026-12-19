@@ -1854,17 +1854,19 @@ function buildDecorVariants() {
 function buildPropVariants(d) {
   if (_decorVariants.flower.length) return
   const stem = '#4a6b38', wood = '#7a5a3c', woodDark = '#5d4630', bark = '#6b4f36'
-  // Wildflower patch: stems + colored heads among grass blades
-  const petalSets = [['#e8e4f2', '#e9c94a', '#b478c8'], ['#e88ca0', '#f2f0e6', '#e9c94a'], ['#b478c8', '#e88ca0', '#ffffff']]
+  // Wildflower patch: stems + big saturated heads among grass blades.
+  // Heads are deliberately oversized/bright so patches read as color from
+  // the chase camera; still ONE merged mesh per patch, cached variants.
+  const petalSets = [['#ffffff', '#ffd23f', '#9b4dca'], ['#ff5f8f', '#ffffff', '#ff7b39'], ['#9b4dca', '#ff5f8f', '#ffd23f']]
   for (let v = 0; v < 3; v++) {
     const parts = []
-    for (let f = 0; f < 9; f++) {
-      const a = f * 2.4 + v * 1.1, dist = 0.15 + (f % 4) * 0.17
+    for (let f = 0; f < 14; f++) {
+      const a = f * 2.4 + v * 1.1, dist = 0.18 + (f % 5) * 0.22
       const fx = Math.cos(a) * dist, fz = Math.sin(a) * dist
-      const fh = 0.34 + (f % 3) * 0.1
-      parts.push(_coloredPart(_baseBranch, stem, fx, fh / 2, fz, 0.45, fh, 0.45, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15))
-      parts.push(_coloredPart(_basePebble, petalSets[v][f % 3], fx, fh + 0.05, fz, 0.09, 0.06, 0.09))
-      parts.push(_coloredPart(_basePebble, '#e9c94a', fx, fh + 0.1, fz, 0.04, 0.04, 0.04))
+      const fh = 0.46 + (f % 4) * 0.11
+      parts.push(_coloredPart(_baseBranch, stem, fx, fh / 2, fz, 0.5, fh, 0.5, Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15))
+      parts.push(_coloredPart(_basePebble, petalSets[v][f % 3], fx, fh + 0.07, fz, 0.17, 0.11, 0.17))
+      parts.push(_coloredPart(_basePebble, '#ffdf4d', fx, fh + 0.16, fz, 0.075, 0.07, 0.075))
     }
     for (let b = 0; b < 7; b++) {
       const a = b * 0.9 + v
@@ -2893,8 +2895,10 @@ function buildCell(cellX, cellZ) {
     prop(_decorVariants.pebble, 80, 0.35, wl + 0.25, 0.9, 0.9, 1.1)
     prop(_decorVariants.pebble, 90, 0.15, wl + 0.25, 0.9, 0.7, 0.9)
     if (activeThemeName === 'green') {
-      prop(_decorVariants.flower, 100, 0.20, wl + 1.2, 0.55, 1.0, 0.9)
-      prop(_decorVariants.flower, 110, 0.08, wl + 1.2, 0.55, 0.85, 0.8)
+      // Flowers are the color accent: frequent near the car (detail cells
+      // only), no collider, no shadow casting (prop() sets castShadow=false)
+      prop(_decorVariants.flower, 100, 0.45, wl + 0.7, 0.65, 1.15, 0.9)
+      prop(_decorVariants.flower, 110, 0.20, wl + 0.7, 0.65, 1.0, 0.8)
       prop(_decorVariants.log, 120, 0.07, wl + 1.0, 0.6, 0.9, 0.7)
       prop(_decorVariants.mushroom, 130, 0.07, wl + 1.0, 0.65, 1.1, 0.9)
       prop(_decorVariants.signpost, 140, 0.05, wl + 1.0, 0.5, 0.95, 0.3)
