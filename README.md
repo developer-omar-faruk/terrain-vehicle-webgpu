@@ -37,9 +37,13 @@ Game 03 by MD. Omar Faruk. Mossroad Expedition is a single-file off-road driving
   saved in the browser via localStorage. Settings has a reset option.
 - HUD: objective + direction arrow, compass, minimap, speedometer and
   boost stamina. Esc pauses.
-- Sound effects are procedural WebAudio (no audio files): UI clicks,
-  countdown beeps, engine that follows speed/boost, boost whoosh, jump /
-  landing, crash and smash, checkpoint chime, treasure sparkle, splash,
-  skid, locked buzz and result/unlock fanfares. Use the speaker button on
-  the homepage/HUD or Settings → Sound effects for volume and mute
-  (saved in the browser).
+- Sound effects are procedural WebAudio (no audio files), mixed through a
+  gentle EQ + compressor + generated reverb: layered engine (saw/square/
+  sub/harmonic + exhaust and intake noise, idle putter, throttle-load and
+  boost response), surface-shaped tire noise (grass/dirt/sand/snow/water),
+  musical checkpoint/treasure/coin bells, richer countdown and result/
+  unlock fanfares, layered crash/smash with debris, splash with droplets,
+  soft wooden UI clicks, and ambient wind with occasional birds in Green
+  Field (stronger wind in Desert, sparse in Snowfield). Use the speaker
+  button on the homepage/HUD or Settings → Sound effects for volume and
+  mute (saved in the browser).

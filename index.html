@@ -3562,11 +3562,20 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSt
 const fmtNum = (n) => n.toLocaleString('en-US')
 
 
-/* ── procedural sound effects (WebAudio, no external files) ── */
+/* ── procedural sound effects v2 (WebAudio synthesis, no external files) ──
+   Master chain: buses → gentle EQ → glue compressor → destination, with a
+   generated-impulse convolver reverb send for bells/chimes/fanfares.
+   Engine is layered (saw + square + sub + harmonic + exhaust/intake noise)
+   with idle putter LFO and throttle-load response. Ambient wind loop plus
+   occasional birds (Green), stronger wind (Desert), sparse wind (Snow). */
 const SFX = (() => {
-  let ctx = null, master = null, noiseBuffer = null
+  let ctx = null, master = null, dryBus = null, verbSend = null
+  let noiseBuffer = null, pinkBuffer = null
   let engine = null, engineOn = false, lastEngineUpdate = 0
+  let ambient = null, birdTimer = null, gateStep = 0
   const lastPlayed = {}
+  const clamp01 = (v) => Math.min(1, Math.max(0, v))
+  const rand = (a, b) => a + Math.random() * (b - a)
   const settings = () => {
     save.settings = save.settings || {}
     if (!save.settings.sound) save.settings.sound = { volume: 0.8, muted: false }
@@ -3574,20 +3583,53 @@ const SFX = (() => {
     if (save.settings.sound.muted === undefined) save.settings.sound.muted = false
     return save.settings.sound
   }
+  function makeImpulse(seconds = 1.9, decay = 2.6) {
+    const rate = ctx.sampleRate, len = Math.floor(rate * seconds)
+    const buf = ctx.createBuffer(2, len, rate)
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch)
+      let lp = 0
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, decay)
+        lp += 0.22 * ((Math.random() * 2 - 1) - lp) // soften the tail
+        d[i] = lp * env * 1.6
+      }
+    }
+    return buf
+  }
   function ensure() {
     try {
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext
         if (!AC) return null
         ctx = new AC()
-        const comp = ctx.createDynamicsCompressor()
-        comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 6
+        // master chain: master gain → EQ (warm low lift, presence dip, air) → compressor
         master = ctx.createGain()
-        master.connect(comp); comp.connect(ctx.destination)
-        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+        const low = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 160; low.gain.value = 2.5
+        const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 2600; mid.Q.value = 0.9; mid.gain.value = -3.5
+        const high = ctx.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 7500; high.gain.value = -2
+        const comp = ctx.createDynamicsCompressor()
+        comp.threshold.value = -16; comp.knee.value = 22; comp.ratio.value = 5
+        comp.attack.value = 0.004; comp.release.value = 0.24
+        master.connect(low); low.connect(mid); mid.connect(high); high.connect(comp); comp.connect(ctx.destination)
+        dryBus = ctx.createGain(); dryBus.connect(master)
+        const verb = ctx.createConvolver(); verb.buffer = makeImpulse()
+        const verbReturn = ctx.createGain(); verbReturn.gain.value = 0.55
+        verbSend = ctx.createGain(); verbSend.gain.value = 1
+        verbSend.connect(verb); verb.connect(verbReturn); verbReturn.connect(master)
+        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
         const data = noiseBuffer.getChannelData(0)
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+        pinkBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+        const pd = pinkBuffer.getChannelData(0)
+        let b0 = 0, b1 = 0, b2 = 0
+        for (let i = 0; i < pd.length; i++) {
+          const w = Math.random() * 2 - 1
+          b0 = 0.997 * b0 + 0.029 * w; b1 = 0.985 * b1 + 0.032 * w; b2 = 0.95 * b2 + 0.048 * w
+          pd[i] = (b0 + b1 + b2 + w * 0.05) * 3.2
+        }
         applyVolume()
+        startAmbient()
       }
       if (ctx.state === 'suspended') ctx.resume()
       return ctx
@@ -3596,7 +3638,7 @@ const SFX = (() => {
   function applyVolume() {
     if (!master || !ctx) return
     const st = settings()
-    master.gain.setTargetAtTime(st.muted ? 0 : st.volume, ctx.currentTime, 0.03)
+    master.gain.setTargetAtTime(st.muted ? 0 : st.volume * 0.9, ctx.currentTime, 0.03)
   }
   function syncButtons() {
     const st = settings()
@@ -3610,101 +3652,284 @@ const SFX = (() => {
     const mute = document.getElementById('gu-sound-mute')
     if (mute) mute.textContent = st.muted ? 'Unmute sound' : 'Mute sound'
   }
-  function tone(freq, dur = 0.12, { type = 'sine', gain = 0.12, delay = 0, slideTo = null } = {}) {
+  function out(node, { send = 0, pan = 0 } = {}) {
+    let dest = dryBus
+    if (pan && ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan))
+      node.connect(p); dest = p
+    }
+    dest.connect(dryBus)
+    if (send > 0) {
+      const s = ctx.createGain(); s.gain.value = send
+      node.connect(s); s.connect(verbSend)
+    }
+  }
+  function tone(freq, dur = 0.12, { type = 'sine', gain = 0.1, delay = 0, slideTo = null, attack = 0.01, send = 0, pan = 0, detune = 0 } = {}) {
     if (!ensure() || settings().muted) return
     const t = ctx.currentTime + delay
     const osc = ctx.createOscillator(), g = ctx.createGain()
-    osc.type = type; osc.frequency.setValueAtTime(freq, t)
+    osc.type = type; osc.frequency.setValueAtTime(freq, t); osc.detune.value = detune
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur)
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.012)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.03)
+    osc.connect(g); out(g, { send, pan }); osc.start(t); osc.stop(t + dur + 0.05)
   }
-  function noise(dur = 0.25, { gain = 0.14, delay = 0, type = 'lowpass', freq = 900, slideTo = null, q = 0.8 } = {}) {
+  function noise(dur = 0.25, { gain = 0.12, delay = 0, type = 'lowpass', freq = 900, slideTo = null, q = 0.8, attack = 0.015, send = 0, pan = 0, pink = false } = {}) {
     if (!ensure() || settings().muted) return
     const t = ctx.currentTime + delay
-    const src = ctx.createBufferSource(); src.buffer = noiseBuffer; src.loop = true
+    const src = ctx.createBufferSource(); src.buffer = pink ? pinkBuffer : noiseBuffer; src.loop = true
+    src.playbackRate.value = rand(0.92, 1.08)
     const filter = ctx.createBiquadFilter(); filter.type = type; filter.Q.value = q
     filter.frequency.setValueAtTime(freq, t)
     if (slideTo) filter.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur)
     const g = ctx.createGain()
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.015)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack)
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-    src.connect(filter); filter.connect(g); g.connect(master)
-    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.03)
+    src.connect(filter); filter.connect(g); out(g, { send, pan })
+    src.start(t, Math.random() * 1.2); src.stop(t + dur + 0.05)
+  }
+  // soft bell: fundamental + inharmonic partials, long decay, reverb send
+  function bell(freq, { delay = 0, gain = 0.09, dur = 0.9, pan = 0 } = {}) {
+    tone(freq, dur, { gain, delay, attack: 0.004, send: 0.5, pan })
+    tone(freq * 2.76, dur * 0.45, { gain: gain * 0.32, delay, attack: 0.003, send: 0.4, pan })
+    tone(freq * 5.4, dur * 0.22, { gain: gain * 0.12, delay, attack: 0.002, send: 0.3, pan })
+    tone(freq * 2, dur * 0.6, { gain: gain * 0.25, delay, attack: 0.004, send: 0.4, pan })
+  }
+  function chord(freqs, { delay = 0, gain = 0.055, dur = 0.8, type = 'triangle' } = {}) {
+    freqs.forEach((f, i) => {
+      tone(f, dur, { type, gain, delay: delay + i * 0.012, attack: 0.02, send: 0.45, pan: (i - (freqs.length - 1) / 2) * 0.18 })
+      tone(f * 2, dur * 0.7, { gain: gain * 0.3, delay: delay + i * 0.012, attack: 0.02, send: 0.4 })
+    })
+  }
+  function woodPop(freq = 420, gain = 0.05, delay = 0) {
+    tone(freq, 0.09, { gain, delay, slideTo: freq * 0.45, attack: 0.003 })
+    noise(0.035, { gain: gain * 0.5, delay, type: 'bandpass', freq: 1800, q: 1.2, attack: 0.002 })
+  }
+  function debrisTicks(count, spread, gain) {
+    for (let i = 0; i < count; i++) {
+      noise(0.03, { gain: gain * rand(0.4, 1), delay: 0.03 + Math.random() * spread,
+        type: 'highpass', freq: rand(2200, 4200), attack: 0.001, pan: rand(-0.5, 0.5) })
+    }
   }
   function throttled(name, ms) {
     const now = performance.now()
     if (lastPlayed[name] && now - lastPlayed[name] < ms) return true
     lastPlayed[name] = now; return false
   }
+  const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.7, 1318.5]
   function play(name, opts = {}) {
     if (settings().muted) return
+    const power = clamp01(((opts.power ?? 6) - 2) / 14)
     switch (name) {
-      case 'hover': if (!throttled(name, 90)) tone(880, 0.035, { gain: 0.012 }); break
-      case 'click': tone(680, 0.055, { type: 'triangle', gain: 0.045, slideTo: 480 }); break
-      case 'select': tone(540, 0.09, { type: 'triangle', gain: 0.07 }); tone(810, 0.12, { type: 'triangle', gain: 0.06, delay: 0.055 }); break
-      case 'count': tone(440, 0.14, { type: 'square', gain: 0.055 }); break
-      case 'go': tone(880, 0.38, { type: 'square', gain: 0.075 }); tone(1320, 0.3, { gain: 0.045, delay: 0.03 }); break
-      case 'gate': tone(880, 0.16, { gain: 0.09 }); tone(1318, 0.24, { gain: 0.08, delay: 0.09 }); break
-      case 'treasure': [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.16, { gain: 0.055, delay: i * 0.055 })); break
-      case 'coin': tone(988, 0.09, { type: 'square', gain: 0.04 }); tone(1319, 0.18, { type: 'square', gain: 0.04, delay: 0.07 }); break
-      case 'fanfare': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.34, { type: 'triangle', gain: 0.1, delay: i * 0.13 })); break
-      case 'unlock': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.32, { type: 'triangle', gain: 0.09, delay: i * 0.1 })); break
-      case 'locked': if (!throttled(name, 250)) { tone(165, 0.16, { type: 'sawtooth', gain: 0.055 }); tone(147, 0.2, { type: 'sawtooth', gain: 0.05, delay: 0.13 }) } break
-      case 'smash': if (!throttled(name, 90)) { noise(0.22, { gain: Math.min(0.22, 0.1 + (opts.power || 5) * 0.012), freq: 750, slideTo: 180 }); tone(95, 0.18, { gain: 0.12, slideTo: 48 }) } break
-      case 'crash': if (!throttled(name, 450)) { noise(0.38, { gain: 0.2, freq: 1100, slideTo: 160 }); tone(72, 0.32, { gain: 0.16, slideTo: 38 }) } break
-      case 'jump': tone(290, 0.28, { type: 'triangle', gain: 0.07, slideTo: 720 }); noise(0.2, { gain: 0.035, type: 'bandpass', freq: 700, slideTo: 1500 }); break
-      case 'land': if (!throttled(name, 250)) { noise(0.16, { gain: 0.11, freq: 420, slideTo: 120 }); tone(82, 0.16, { gain: 0.1, slideTo: 45 }) } break
-      case 'boost': if (!throttled(name, 500)) noise(0.55, { gain: 0.1, type: 'bandpass', freq: 420, slideTo: 1900, q: 1.4 }); break
-      case 'splash': if (!throttled(name, 420)) noise(0.38, { gain: 0.09, type: 'bandpass', freq: 950, slideTo: 420, q: 0.7 }); break
-      case 'skid': if (!throttled(name, 380)) noise(0.2, { gain: 0.028, type: 'bandpass', freq: 1250, slideTo: 900, q: 7 }); break
-      case 'pause': tone(620, 0.12, { type: 'triangle', gain: 0.06, slideTo: 420 }); break
-      case 'resume': tone(420, 0.12, { type: 'triangle', gain: 0.06, slideTo: 680 }); break
+      case 'hover': if (!throttled(name, 110)) tone(1250, 0.03, { gain: 0.006, attack: 0.006 }); break
+      case 'click': woodPop(460, 0.045); break
+      case 'select': woodPop(520, 0.04); bell(783.99, { delay: 0.045, gain: 0.045, dur: 0.5 }); break
+      case 'count':
+        tone(523.25, 0.22, { type: 'triangle', gain: 0.07, attack: 0.008, send: 0.25 })
+        tone(1046.5, 0.18, { gain: 0.025, attack: 0.008, send: 0.25 }); break
+      case 'go':
+        chord([523.25, 659.25, 783.99], { gain: 0.06, dur: 0.65 })
+        bell(1046.5, { gain: 0.07, dur: 0.9 }); break
+      case 'gate': {
+        const f = PENTA[gateStep++ % PENTA.length]
+        bell(f, { gain: 0.085, dur: 1.0 }); bell(f * 1.5, { delay: 0.09, gain: 0.055, dur: 0.8 }); break
+      }
+      case 'treasure':
+        [880, 1046.5, 1318.5, 1568].forEach((f, i) => bell(f, { delay: i * 0.06, gain: 0.05, dur: 0.75, pan: (i - 1.5) * 0.15 }))
+        noise(0.3, { gain: 0.012, type: 'highpass', freq: 6000, attack: 0.05, send: 0.4 }); break
+      case 'coin': bell(987.77, { gain: 0.055, dur: 0.45 }); bell(1318.5, { delay: 0.07, gain: 0.055, dur: 0.65 }); break
+      case 'fanfare':
+        chord([523.25, 659.25, 783.99], { gain: 0.05, dur: 0.7 })
+        chord([587.33, 739.99, 880], { delay: 0.16, gain: 0.05, dur: 0.7 })
+        chord([523.25, 659.25, 783.99, 1046.5], { delay: 0.34, gain: 0.06, dur: 1.3 })
+        bell(1568, { delay: 0.38, gain: 0.05, dur: 1.2 }); break
+      case 'unlock':
+        [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(f, { delay: i * 0.11, gain: 0.06, dur: 0.9 }))
+        chord([523.25, 783.99, 1046.5], { delay: 0.58, gain: 0.045, dur: 1.2 }); break
+      case 'locked':
+        if (!throttled(name, 280)) {
+          woodPop(210, 0.07); woodPop(185, 0.06, 0.14)
+          tone(220, 0.22, { type: 'triangle', gain: 0.035, delay: 0.02, slideTo: 196, send: 0.15 })
+        } break
+      case 'smash':
+        if (!throttled(name, 90)) {
+          const v = 0.45 + power * 0.75, p = rand(0.9, 1.12)
+          tone(115 * p, 0.24, { gain: 0.14 * v, slideTo: 42, attack: 0.004 })
+          noise(0.24, { gain: 0.16 * v, freq: 850 * p, slideTo: 170, attack: 0.004 })
+          noise(0.12, { gain: 0.07 * v, type: 'bandpass', freq: 2100 * p, slideTo: 700, q: 1.1, attack: 0.003 })
+          debrisTicks(5, 0.28, 0.035 * v)
+        } break
+      case 'crash':
+        if (!throttled(name, 450)) {
+          const v = 0.6 + power * 0.7, p = rand(0.88, 1.08)
+          tone(96 * p, 0.42, { gain: 0.2 * v, slideTo: 34, attack: 0.004 })
+          noise(0.42, { gain: 0.2 * v, freq: 1050 * p, slideTo: 140, attack: 0.004, pink: true })
+          noise(0.18, { gain: 0.09 * v, type: 'bandpass', freq: 2600 * p, slideTo: 800, q: 1.4, attack: 0.003 })
+          tone(rand(620, 840), 0.3, { type: 'triangle', gain: 0.028 * v, delay: 0.02, slideTo: rand(380, 520), send: 0.3 })
+          debrisTicks(8, 0.45, 0.04 * v)
+        } break
+      case 'jump':
+        noise(0.32, { gain: 0.045, type: 'bandpass', freq: 520, slideTo: 1650, q: 1.6, attack: 0.05 })
+        tone(300, 0.3, { type: 'triangle', gain: 0.035, slideTo: 660, attack: 0.03 }); break
+      case 'land':
+        if (!throttled(name, 250)) {
+          const v = 0.5 + power * 0.8
+          tone(88, 0.2, { gain: 0.13 * v, slideTo: 40, attack: 0.004 })
+          noise(0.18, { gain: 0.11 * v, freq: 460, slideTo: 120, attack: 0.004, pink: true })
+          debrisTicks(3, 0.16, 0.025 * v)
+        } break
+      case 'boost':
+        if (!throttled(name, 500)) {
+          noise(0.65, { gain: 0.085, type: 'bandpass', freq: 380, slideTo: 2100, q: 1.5, attack: 0.07 })
+          tone(180, 0.55, { type: 'sawtooth', gain: 0.018, slideTo: 520, attack: 0.08 })
+          noise(0.5, { gain: 0.03, type: 'highpass', freq: 3200, slideTo: 5200, attack: 0.1 })
+        } break
+      case 'splash':
+        if (!throttled(name, 420)) {
+          const v = 0.5 + clamp01((opts.speed || 6) / 18) * 0.8
+          noise(0.5, { gain: 0.085 * v, type: 'bandpass', freq: 780, slideTo: 380, q: 0.65, attack: 0.07, pink: true })
+          noise(0.34, { gain: 0.04 * v, type: 'highpass', freq: 2600, slideTo: 1400, attack: 0.04 })
+          for (let i = 0; i < 4; i++)
+            tone(rand(900, 1700), 0.09, { gain: 0.014 * v, delay: 0.05 + Math.random() * 0.3,
+              slideTo: rand(500, 800), attack: 0.005, pan: rand(-0.6, 0.6) })
+        } break
+      case 'skid': {
+        if (!throttled(name, 360)) {
+          const surf = opts.surface || 'dirt'
+          const cfg = { grass: [620, 0.02], dirt: [1050, 0.03], sand: [520, 0.022],
+            snow: [1500, 0.018], water: [820, 0.016] }[surf] || [1050, 0.03]
+          noise(0.26, { gain: cfg[1], type: 'bandpass', freq: cfg[0] * rand(0.92, 1.08),
+            slideTo: cfg[0] * 0.72, q: surf === 'snow' ? 5 : 3.2, attack: 0.04, pink: surf !== 'snow' })
+        } break
+      }
+      case 'pause': woodPop(540, 0.04); tone(659.25, 0.16, { type: 'triangle', gain: 0.04, delay: 0.03, slideTo: 523.25, send: 0.2 }); break
+      case 'resume': woodPop(500, 0.04); tone(523.25, 0.16, { type: 'triangle', gain: 0.04, delay: 0.03, slideTo: 783.99, send: 0.2 }); break
     }
   }
+  /* ── ambient: wind loop + occasional birds ── */
+  function startAmbient() {
+    if (ambient || !ctx) return
+    const src = ctx.createBufferSource(); src.buffer = pinkBuffer; src.loop = true
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.4
+    const gain = ctx.createGain(); gain.gain.value = 0
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07
+    const lfoGain = ctx.createGain(); lfoGain.gain.value = 130
+    lfo.connect(lfoGain); lfoGain.connect(filter.frequency)
+    const lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.045
+    const lfo2Gain = ctx.createGain(); lfo2Gain.gain.value = 0.006
+    lfo2.connect(lfo2Gain); lfo2Gain.connect(gain.gain)
+    src.connect(filter); filter.connect(gain); gain.connect(dryBus)
+    src.start(); lfo.start(); lfo2.start()
+    ambient = { gain, filter }
+    updateAmbient()
+    scheduleBird()
+  }
+  function updateAmbient() {
+    if (!ambient || !ctx) return
+    const theme = typeof activeThemeName !== 'undefined' ? activeThemeName : 'green'
+    const cfg = { green: [0.016, 420], desert: [0.034, 620], snowfield: [0.022, 520] }[theme] || [0.016, 420]
+    ambient.gain.gain.setTargetAtTime(cfg[0], ctx.currentTime, 1.2)
+    ambient.filter.frequency.setTargetAtTime(cfg[1], ctx.currentTime, 1.2)
+  }
+  function chirp() {
+    const pan = rand(-0.75, 0.75), base = rand(2400, 3600), n = 2 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < n; i++) {
+      const d = i * rand(0.13, 0.2), f = base * rand(0.92, 1.12)
+      tone(f, 0.11, { gain: 0.012, delay: d, slideTo: f * rand(1.18, 1.38), attack: 0.02, send: 0.35, pan })
+      tone(f * 1.32, 0.08, { gain: 0.008, delay: d + 0.055, slideTo: f * 1.05, attack: 0.018, send: 0.35, pan })
+    }
+  }
+  function scheduleBird() {
+    clearTimeout(birdTimer)
+    birdTimer = setTimeout(() => {
+      try {
+        const theme = typeof activeThemeName !== 'undefined' ? activeThemeName : 'green'
+        if (ctx && ctx.state === 'running' && !settings().muted && !document.hidden) {
+          if (theme === 'green') chirp()
+          else if (theme === 'snowfield' && Math.random() < 0.3) chirp()
+        }
+      } catch (e) { /* ambient is best-effort */ }
+      scheduleBird()
+    }, rand(4500, 12000))
+  }
+  /* ── engine: layered synthesis ── */
   function buildEngine() {
     const gain = ctx.createGain(); gain.gain.value = 0
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 520; filter.Q.value = 2.2
-    const osc1 = ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.frequency.value = 58
-    const osc2 = ctx.createOscillator(); osc2.type = 'square'; osc2.frequency.value = 29
-    const oscGain = ctx.createGain(); oscGain.gain.value = 0.5
-    const subGain = ctx.createGain(); subGain.gain.value = 0.34
-    osc1.connect(oscGain); osc2.connect(subGain); oscGain.connect(filter); subGain.connect(filter)
-    const road = ctx.createBufferSource(); road.buffer = noiseBuffer; road.loop = true
-    const roadFilter = ctx.createBiquadFilter(); roadFilter.type = 'bandpass'; roadFilter.frequency.value = 650; roadFilter.Q.value = 0.55
+    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 480; filter.Q.value = 1.6
+    const mk = (type, freq, g) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq
+      const og = ctx.createGain(); og.gain.value = g
+      o.connect(og); og.connect(filter); o.start(); return { o, og }
+    }
+    const saw = mk('sawtooth', 56, 0.34)
+    const square = mk('square', 28, 0.2)
+    const sub = mk('sine', 28, 0.42)
+    const harm = mk('triangle', 112, 0.13)
+    // exhaust noise (low, pulsing with rpm) + intake hiss (boost)
+    const exhaust = ctx.createBufferSource(); exhaust.buffer = pinkBuffer; exhaust.loop = true
+    const exFilter = ctx.createBiquadFilter(); exFilter.type = 'bandpass'; exFilter.frequency.value = 240; exFilter.Q.value = 0.8
+    const exGain = ctx.createGain(); exGain.gain.value = 0.12
+    exhaust.connect(exFilter); exFilter.connect(exGain); exGain.connect(filter); exhaust.start()
+    const intake = ctx.createBufferSource(); intake.buffer = noiseBuffer; intake.loop = true
+    const inFilter = ctx.createBiquadFilter(); inFilter.type = 'bandpass'; inFilter.frequency.value = 1600; inFilter.Q.value = 1.1
+    const inGain = ctx.createGain(); inGain.gain.value = 0
+    intake.connect(inFilter); inFilter.connect(inGain); inGain.connect(gain); intake.start()
+    // tire / road noise, surface-shaped in engineUpdate
+    const road = ctx.createBufferSource(); road.buffer = pinkBuffer; road.loop = true
+    const roadFilter = ctx.createBiquadFilter(); roadFilter.type = 'bandpass'; roadFilter.frequency.value = 620; roadFilter.Q.value = 0.5
     const roadGain = ctx.createGain(); roadGain.gain.value = 0
-    road.connect(roadFilter); roadFilter.connect(roadGain); roadGain.connect(gain)
-    filter.connect(gain); gain.connect(master)
-    osc1.start(); osc2.start(); road.start()
-    return { gain, filter, osc1, osc2, roadGain, roadFilter }
+    road.connect(roadFilter); roadFilter.connect(roadGain); roadGain.connect(gain); road.start()
+    // idle putter: amplitude LFO, depth fades as rpm rises
+    const putter = ctx.createOscillator(); putter.type = 'sine'; putter.frequency.value = 11
+    const putterGain = ctx.createGain(); putterGain.gain.value = 0.012
+    putter.connect(putterGain); putterGain.connect(gain.gain); putter.start()
+    filter.connect(gain); gain.connect(dryBus)
+    return { gain, filter, saw, square, sub, harm, exFilter, exGain, inGain, inFilter,
+      roadGain, roadFilter, putter, putterGain }
   }
   function engineStart() {
     if (!ensure()) return
     if (!engine) engine = buildEngine()
-    engineOn = true
-    engine.gain.gain.setTargetAtTime(settings().muted ? 0 : 0.055, ctx.currentTime, 0.18)
+    engineOn = true; updateAmbient()
+    engine.gain.gain.setTargetAtTime(settings().muted ? 0 : 0.05, ctx.currentTime, 0.2)
   }
   function engineStop() {
-    engineOn = false
-    if (engine && ctx) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12)
+    engineOn = false; updateAmbient()
+    if (engine && ctx) engine.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.14)
   }
-  function engineUpdate(speed = 0, accel = 0, boosting = false) {
+  function engineUpdate(speed = 0, accel = 0, boosting = false, opts = {}) {
     if (!engineOn || !engine || !ctx) return
     const now = performance.now()
-    if (now - lastEngineUpdate < 80) return
+    if (now - lastEngineUpdate < 70) return
     lastEngineUpdate = now
-    const rpm = Math.min(1, Math.abs(speed) / 34)
-    const freq = 54 + rpm * 118 + Math.max(0, accel) * 16 + (boosting ? 24 : 0)
-    const t = ctx.currentTime
-    engine.osc1.frequency.setTargetAtTime(freq, t, 0.09)
-    engine.osc2.frequency.setTargetAtTime(freq * 0.5, t, 0.09)
-    engine.filter.frequency.setTargetAtTime(460 + rpm * 1250 + (boosting ? 500 : 0), t, 0.1)
-    engine.gain.gain.setTargetAtTime(settings().muted ? 0 : 0.045 + rpm * 0.045 + Math.max(0, accel) * 0.014, t, 0.12)
-    engine.roadGain.gain.setTargetAtTime(Math.min(0.045, rpm * 0.05), t, 0.15)
-    engine.roadFilter.frequency.setTargetAtTime(520 + rpm * 850, t, 0.15)
+    const rpm = clamp01(Math.abs(speed) / 34)
+    const load = clamp01(Math.max(0, accel)) // throttle
+    const brake = clamp01(Math.max(0, -accel))
+    const freq = 52 + rpm * 112 + load * 20 - brake * 7 + (boosting ? 26 : 0)
+    const t = ctx.currentTime, tc = 0.09
+    engine.saw.o.frequency.setTargetAtTime(freq, t, tc)
+    engine.square.o.frequency.setTargetAtTime(freq * 0.5, t, tc)
+    engine.sub.o.frequency.setTargetAtTime(freq * 0.5, t, tc)
+    engine.harm.o.frequency.setTargetAtTime(freq * 2.02, t, tc)
+    engine.saw.og.gain.setTargetAtTime(0.3 + load * 0.14, t, 0.12)
+    engine.harm.og.gain.setTargetAtTime(0.09 + rpm * 0.09 + (boosting ? 0.05 : 0), t, 0.12)
+    engine.filter.frequency.setTargetAtTime(420 + rpm * 980 + load * 320 + (boosting ? 420 : 0), t, 0.1)
+    engine.exFilter.frequency.setTargetAtTime(210 + rpm * 520 + load * 140, t, 0.12)
+    engine.exGain.gain.setTargetAtTime(0.09 + load * 0.09 + rpm * 0.05, t, 0.12)
+    engine.inGain.gain.setTargetAtTime(boosting ? 0.055 : load * 0.012, t, 0.15)
+    engine.inFilter.frequency.setTargetAtTime(1300 + rpm * 900 + (boosting ? 700 : 0), t, 0.15)
+    engine.putter.frequency.setTargetAtTime(10 + rpm * 26 + load * 5, t, 0.12)
+    engine.putterGain.gain.setTargetAtTime(0.013 * (1 - rpm * 0.75), t, 0.15)
+    engine.gain.gain.setTargetAtTime(
+      settings().muted ? 0 : 0.042 + rpm * 0.04 + load * 0.016 + (boosting ? 0.01 : 0), t, 0.12)
+    const surf = opts.surface || 'dirt'
+    const roadCfg = { grass: [480, 0.55], dirt: [700, 0.8], sand: [400, 0.6],
+      snow: [980, 0.5], water: [860, 0.7] }[surf] || [700, 0.8]
+    const grounded = opts.grounded === false ? 0 : 1
+    engine.roadGain.gain.setTargetAtTime(Math.min(0.04, rpm * 0.046) * roadCfg[1] * grounded, t, 0.16)
+    engine.roadFilter.frequency.setTargetAtTime(roadCfg[0] + rpm * 620, t, 0.16)
   }
   function setVolume(v) {
     settings().volume = Math.min(1, Math.max(0, v)); persistSave(); ensure(); applyVolume(); syncButtons()
@@ -3715,8 +3940,9 @@ const SFX = (() => {
     if (!settings().muted) play('select')
     return settings().muted
   }
-  return { ensure, play, engineStart, engineStop, engineUpdate, setVolume, toggleMute, syncButtons,
-    get state() { return { context: ctx ? ctx.state : 'not-created', muted: settings().muted, volume: settings().volume, engineOn } } }
+  return { ensure, play, engineStart, engineStop, engineUpdate, setVolume, toggleMute, syncButtons, updateAmbient,
+    get state() { return { context: ctx ? ctx.state : 'not-created', muted: settings().muted, volume: settings().volume, engineOn,
+      ambient: !!ambient, masterChain: master ? 'eq+compressor+reverb' : 'none' } } }
 })()
 let sfxPrevBoosting = false, sfxWasAirborne = false, sfxPrevVy = 0
 
@@ -4533,7 +4759,7 @@ function gameDrivingTick(speed, boosting, groundSpeed) {
     // crash damage (delivery) + armor compensation
     const drop = prevGroundSpeed - groundSpeed
     if (drop > 6 && prevGroundSpeed > 8) {
-      SFX.play('crash')
+      SFX.play('crash', { power: drop })
       run.damage = Math.min(100, run.damage + drop * 1.6 * (1 - save.upgrades.armor * 0.13))
       if (save.upgrades.armor > 0) {
         const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(chassisQuat)
@@ -4809,13 +5035,15 @@ async function animate() {
   if (chassisPos.y < -30) resetCar()
 
   if (wheelsOnGround === 0 && vel.y < -1) sfxWasAirborne = true
-  if (sfxWasAirborne && wheelsOnGround >= 2) { SFX.play('land'); sfxWasAirborne = false }
+  if (sfxWasAirborne && wheelsOnGround >= 2) { SFX.play('land', { power: Math.abs(sfxPrevVy) }); sfxWasAirborne = false }
   sfxPrevVy = vel.y
   if (boosting && !sfxPrevBoosting && groundSpeed > 1) SFX.play('boost')
   sfxPrevBoosting = boosting
-  if (steer !== 0 && groundSpeed > 9 && wheelsOnGround >= 2) SFX.play('skid')
-  if (inWater && groundSpeed > 2) SFX.play('splash')
-  SFX.engineUpdate(groundSpeed, accel, boosting)
+  const sfxSurface = inWater ? 'water' : roadDist(chassisPos.x, chassisPos.z) < 3.2 ? 'dirt'
+    : activeThemeName === 'desert' ? 'sand' : activeThemeName === 'snowfield' ? 'snow' : 'grass'
+  if (steer !== 0 && groundSpeed > 9 && wheelsOnGround >= 2) SFX.play('skid', { surface: sfxSurface })
+  if (inWater && groundSpeed > 2) SFX.play('splash', { speed: groundSpeed })
+  SFX.engineUpdate(groundSpeed, accel, boosting, { surface: sfxSurface, grounded: wheelsOnGround >= 2 })
   gameDrivingTick(speed, boosting, groundSpeed)
   renderer.render(scene, camera)
   stats.update()
