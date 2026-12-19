@@ -1779,6 +1779,151 @@ function terrainSlope(wx, wz) {
   return Math.sqrt(dx * dx + dz * dz) / (2 * e)
 }
 
+
+// ─── Theme structures: ruins transformed to fit each map ────────────────
+// Same spawn chances / colliders / destructible behaviour as the ancient
+// ruins they replace. Each structure is ONE merged vertex-color mesh from
+// cached variants (same budget system as decor), so mesh count drops vs
+// the multi-mesh ruin groups. Desert keeps its sandstone ruins (they fit).
+const _baseBox = new THREE.BoxGeometry(1, 1, 1)
+const _baseCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10)
+const _baseShard = new THREE.ConeGeometry(0.5, 1, 6)
+const _structVariants = { small: [], large: [] }
+
+function _cabinParts(pal, snowy) {
+  // Landmark cabin/barn (~7 wide, ~4.6 tall before the large-ruin scale)
+  const parts = [
+    _coloredPart(_baseBox, pal.stone, 0, 0.25, 0, 7.4, 0.5, 5.6),          // foundation
+    _coloredPart(_baseBox, pal.wall, 0, 1.85, 0, 6.8, 2.7, 5.0),           // walls
+    _coloredPart(_baseBox, pal.trim, 0, 3.28, 0, 7.1, 0.22, 5.3),          // eave trim
+    // Pitched roof: two sloped slabs meeting at the ridge
+    _coloredPart(_baseBox, pal.roof, 0, 4.02, -1.42, 7.7, 0.26, 3.6, -0.62),
+    _coloredPart(_baseBox, pal.roof, 0, 4.02, 1.42, 7.7, 0.26, 3.6, 0.62),
+    _coloredPart(_baseBox, pal.roofDark, 0, 4.82, 0, 7.8, 0.2, 0.5),       // ridge beam
+    // Gable ends (rotated boxes filling the triangle, mostly hidden)
+    _coloredPart(_baseBox, pal.wall, -3.32, 3.7, 0, 0.24, 1.25, 2.7, 0, 0, 0),
+    _coloredPart(_baseBox, pal.wall, 3.32, 3.7, 0, 0.24, 1.25, 2.7, 0, 0, 0),
+    // Chimney + cap
+    _coloredPart(_baseBox, pal.stone, 2.3, 4.9, -0.9, 0.8, 1.9, 0.8),
+    _coloredPart(_baseBox, pal.trim, 2.3, 5.9, -0.9, 1.0, 0.22, 1.0),
+    // Door + step (front, +Z)
+    _coloredPart(_baseBox, pal.door, -1.4, 1.45, 2.54, 1.15, 2.3, 0.14),
+    _coloredPart(_baseBox, pal.stone, -1.4, 0.32, 2.95, 1.7, 0.24, 0.8),
+    // Windows: warm/cream panes with trim frames
+    _coloredPart(_baseBox, pal.trim, 1.5, 2.1, 2.54, 1.35, 1.25, 0.12),
+    _coloredPart(_baseBox, pal.window, 1.5, 2.1, 2.58, 1.12, 1.02, 0.1),
+    _coloredPart(_baseBox, pal.trim, -2.9, 2.1, 2.54, 1.05, 1.05, 0.12),
+    _coloredPart(_baseBox, pal.window, -2.9, 2.1, 2.58, 0.84, 0.84, 0.1),
+    _coloredPart(_baseBox, pal.trim, 3.44, 2.1, 0.4, 0.12, 1.1, 1.2),
+    _coloredPart(_baseBox, pal.window, 3.48, 2.1, 0.4, 0.1, 0.9, 1.0),
+    // Corner posts
+    _coloredPart(_baseCyl, pal.post, -3.42, 1.85, -2.52, 0.34, 2.9, 0.34),
+    _coloredPart(_baseCyl, pal.post, 3.42, 1.85, -2.52, 0.34, 2.9, 0.34),
+    _coloredPart(_baseCyl, pal.post, -3.42, 1.85, 2.52, 0.34, 2.9, 0.34),
+    _coloredPart(_baseCyl, pal.post, 3.42, 1.85, 2.52, 0.34, 2.9, 0.34),
+    // Log lines on the walls (thin darker strips)
+    _coloredPart(_baseBox, pal.post, 0, 1.15, 2.52, 6.85, 0.13, 0.06),
+    _coloredPart(_baseBox, pal.post, 0, 2.55, 2.52, 6.85, 0.13, 0.06),
+  ]
+  if (snowy) {
+    // Thick snow lying on both roof slabs + chimney + foundation edge
+    parts.push(_coloredPart(_baseBox, '#f2f7fb', 0, 4.28, -1.5, 7.75, 0.2, 3.3, -0.62))
+    parts.push(_coloredPart(_baseBox, '#e9f1f8', 0, 4.28, 1.5, 7.75, 0.2, 3.3, 0.62))
+    parts.push(_coloredPart(_baseBox, '#f2f7fb', 2.3, 6.08, -0.9, 1.05, 0.18, 1.05))
+    parts.push(_coloredPart(_baseLeaf, '#eef4f9', -3.6, 0.28, 2.6, 1.5, 0.55, 1.1))
+    parts.push(_coloredPart(_baseLeaf, '#e6eff7', 3.7, 0.24, -2.4, 1.3, 0.5, 1.0))
+  } else {
+    // Porch: two posts + flat roof over the door, crates + barrel beside it
+    parts.push(_coloredPart(_baseCyl, pal.post, -2.5, 1.5, 3.6, 0.22, 3.0, 0.22))
+    parts.push(_coloredPart(_baseCyl, pal.post, -0.3, 1.5, 3.6, 0.22, 3.0, 0.22))
+    parts.push(_coloredPart(_baseBox, pal.roofDark, -1.4, 3.08, 3.15, 3.1, 0.16, 1.7, -0.18))
+    parts.push(_coloredPart(_baseBox, pal.crate, 2.9, 0.75, 3.0, 1.0, 1.0, 1.0, 0, 0.4))
+    parts.push(_coloredPart(_baseCyl, pal.barrel, 3.9, 0.7, 2.6, 0.85, 1.4, 0.85))
+  }
+  return parts
+}
+
+function buildStructureVariants() {
+  if (_structVariants.small.length || activeThemeName === 'desert') return
+  if (activeThemeName === 'green') {
+    const wood = '#7a5a3c', woodDark = '#5d4630', hay = '#c9a85c', hayDark = '#b08f45'
+    const crate = '#9a7a4e', barrel = '#6e5138', cream = '#e8dcc0'
+    // Small: countryside set pieces (fence + hay bales + crates/barrels)
+    for (let v = 0; v < 3; v++) {
+      const parts = []
+      // Fence run along X with a slight turn per variant
+      const fenceLen = 3.4 - v * 0.5
+      for (let i = 0; i < 4; i++) {
+        const fx = -fenceLen / 2 + i * (fenceLen / 3)
+        parts.push(_coloredPart(_baseBox, woodDark, fx, 0.55, -1.1, 0.16, 1.1, 0.16, 0, 0, (i % 2 ? 0.04 : -0.03)))
+      }
+      parts.push(_coloredPart(_baseBox, wood, 0, 0.82, -1.1, fenceLen + 0.3, 0.14, 0.08))
+      parts.push(_coloredPart(_baseBox, wood, 0, 0.45, -1.1, fenceLen + 0.3, 0.14, 0.08))
+      if (v !== 1) { // return fence along Z (corner)
+        for (let i = 0; i < 3; i++) {
+          parts.push(_coloredPart(_baseBox, woodDark, -fenceLen / 2, 0.55, -0.2 + i * 0.85, 0.16, 1.1, 0.16))
+        }
+        parts.push(_coloredPart(_baseBox, wood, -fenceLen / 2, 0.82, 0.65, 0.08, 0.14, 2.0))
+        parts.push(_coloredPart(_baseBox, wood, -fenceLen / 2, 0.45, 0.65, 0.08, 0.14, 2.0))
+      }
+      // Hay bales (cylinders lying on their side)
+      parts.push(_coloredPart(_baseCyl, hay, 0.9, 0.52, 0.5, 1.05, 1.15, 1.05, 0, 0.4 + v * 0.5, Math.PI / 2))
+      parts.push(_coloredPart(_baseCyl, hayDark, 0.9, 0.52, 0.5, 1.08, 0.22, 1.08, 0, 0.4 + v * 0.5, Math.PI / 2))
+      if (v === 0) parts.push(_coloredPart(_baseCyl, hay, -0.6, 0.45, 0.9, 0.9, 1.0, 0.9, 0, 1.2, Math.PI / 2))
+      // Crates + barrel cluster
+      parts.push(_coloredPart(_baseBox, crate, -1.15, 0.42, 0.55, 0.85, 0.85, 0.85, 0, 0.3 + v * 0.4))
+      if (v === 2) parts.push(_coloredPart(_baseBox, crate, -1.05, 1.2, 0.5, 0.68, 0.68, 0.68, 0, 0.9))
+      parts.push(_coloredPart(_baseCyl, barrel, 1.75, 0.55, -0.15, 0.72, 1.1, 0.72))
+      parts.push(_coloredPart(_baseCyl, woodDark, 1.75, 0.9, -0.15, 0.76, 0.12, 0.76))
+      _structVariants.small.push(_mergeDecor(parts))
+    }
+    // Large: wooden cabin / barn variants
+    const palA = { wall: '#8a6a48', post: woodDark, roof: '#9a4a3c', roofDark: '#7e3c30', trim: cream, door: '#5d4630', window: '#f0dfae', stone: '#8a8172', crate, barrel }
+    const palB = { wall: '#a08a68', post: '#6e5138', roof: '#6e5a44', roofDark: '#59452f', trim: cream, door: '#7a3f34', window: '#f0dfae', stone: '#7a7264', crate, barrel }
+    _structVariants.large.push(_mergeDecor(_cabinParts(palA, false)))
+    _structVariants.large.push(_mergeDecor(_cabinParts(palB, false)))
+  } else { // snowfield
+    const ice = '#bcd9ea', iceDeep = '#8fb8d4', woodDark = '#4a3a30', crate = '#7a6248', snow = '#eef4f9'
+    // Small: ice shards + wooden signpost + snow-capped crates
+    for (let v = 0; v < 3; v++) {
+      const parts = []
+      const shards = 3 + v
+      for (let i = 0; i < shards; i++) {
+        const a = (i / shards) * Math.PI * 2 + v * 0.8
+        const dist = 0.55 + (i % 2) * 0.55
+        const hgt = 1.5 - (i % 3) * 0.38
+        parts.push(_coloredPart(_baseShard, i % 2 ? iceDeep : ice,
+          Math.cos(a) * dist, hgt / 2 - 0.12, Math.sin(a) * dist,
+          0.75, hgt, 0.75, Math.sin(a) * 0.22, a, -Math.cos(a) * 0.22))
+      }
+      parts.push(_coloredPart(_baseLeaf, snow, 0, 0.12, 0, 1.5, 0.4, 1.5)) // snow mound base
+      // Signpost with two direction boards
+      parts.push(_coloredPart(_baseCyl, woodDark, 1.35, 0.85, 0.7, 0.18, 1.7, 0.18))
+      parts.push(_coloredPart(_baseBox, crate, 1.62, 1.45, 0.7, 0.95, 0.24, 0.07, 0, -0.35 + v * 0.3))
+      parts.push(_coloredPart(_baseBox, crate, 1.1, 1.12, 0.7, 0.8, 0.22, 0.07, 0, 0.5 - v * 0.25))
+      parts.push(_coloredPart(_baseLeaf, snow, 1.35, 1.78, 0.7, 0.34, 0.2, 0.34))
+      // Snow-capped crate
+      parts.push(_coloredPart(_baseBox, crate, -1.25, 0.4, 0.75, 0.8, 0.8, 0.8, 0, 0.4 + v * 0.5))
+      parts.push(_coloredPart(_baseBox, snow, -1.25, 0.86, 0.75, 0.86, 0.14, 0.86, 0, 0.4 + v * 0.5))
+      _structVariants.small.push(_mergeDecor(parts))
+    }
+    // Large: snow-covered log cabin variants
+    const palA = { wall: '#6e5138', post: '#4a3a30', roof: '#5d4630', roofDark: '#4a3a30', trim: '#e8dcc0', door: '#4a3a30', window: '#f5c86e', stone: '#6e767e', crate, barrel: '#5d4630' }
+    const palB = { wall: '#7d5f42', post: '#54402e', roof: '#6e4a3a', roofDark: '#59402e', trim: '#e8dcc0', door: '#5d3a30', window: '#f5c86e', stone: '#5d646c', crate, barrel: '#5d4630' }
+    _structVariants.large.push(_mergeDecor(_cabinParts(palA, true)))
+    _structVariants.large.push(_mergeDecor(_cabinParts(palB, true)))
+  }
+}
+
+function createThemeStructure(seed, large) {
+  buildStructureVariants()
+  const list = large ? _structVariants.large : _structVariants.small
+  const geo = list[Math.abs(Math.floor(seed * 97)) % list.length]
+  const mesh = new THREE.Mesh(geo, decorMat)
+  mesh.castShadow = true; mesh.receiveShadow = true
+  return mesh
+}
+
 function createRuinColumn(seed, broken) {
   const group = new THREE.Group()
   const r = 0.25 + (seed % 0.3) * 0.5
@@ -2471,7 +2616,7 @@ function buildCell(cellX, cellZ) {
     // Only place on sandy/low terrain
     if (h >= biomeSettings.waterLevel + 0.5 && h <= biomeSettings.dirtEnd + 1) {
       const ruinSeed = seededRand(wx0, wz0, 23)
-      const ruin = createRuinCluster(ruinSeed)
+      const ruin = activeThemeName === 'desert' ? createRuinCluster(ruinSeed) : createThemeStructure(ruinSeed, false)
       const scale = 0.8 + seededRand(wx0, wz0, 24) * 0.6
       ruin.position.set(wx, h - 0.1, wz)
       ruin.scale.setScalar(scale)
@@ -2489,9 +2634,9 @@ function buildCell(cellX, cellZ) {
     const h = getTerrainHeight(wx, wz) + GROUND_Y_OFFSET
     if (h >= biomeSettings.waterLevel + 1.0 && h <= biomeSettings.dirtEnd + 2) {
       const bigSeed = seededRand(wx0, wz0, 33)
-      const bigRuin = createLargeRuin(bigSeed)
+      const bigRuin = activeThemeName === 'desert' ? createLargeRuin(bigSeed) : createThemeStructure(bigSeed, true)
       const scale = 2.2 + seededRand(wx0, wz0, 34) * 1.3
-      bigRuin.position.set(wx, h - 0.6 * scale, wz)
+      bigRuin.position.set(wx, h - (activeThemeName === 'desert' ? 0.6 : 0.12) * scale, wz)
       bigRuin.scale.setScalar(scale)
       bigRuin.rotation.y = seededRand(wx0, wz0, 35) * Math.PI * 2
       scatterGroup.add(bigRuin); objs.push(bigRuin)
